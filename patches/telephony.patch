@@ -1,0 +1,45 @@
+diff --git a/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java b/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java
+index 457f121fae..b0f3d1ef05 100644
+--- a/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java
++++ b/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java
+@@ -1510,6 +1510,7 @@ public class SubscriptionManagerService extends ISub.Stub {
+             }
+ 
+             Set<Integer> embeddedSubs = new ArraySet<>();
++            Set<Integer> successfulCardIds = new ArraySet<>();
+             log("updateEmbeddedSubscriptions: start to get euicc profiles.");
+ 
+             for (UiccSlot slot : mUiccController.getUiccSlots()) {
+@@ -1537,9 +1538,22 @@ public class SubscriptionManagerService extends ISub.Stub {
+                     continue;
+                 }
+ 
++                if (result.getProfiles() == null) {
++                    loge("Null profile list for cardId=" + cardId);
++                    continue;
++                }
++
+                 isProfileUpdateSuccessful = true;
+ 
+-                if (result.getProfiles() == null || result.getProfiles().isEmpty()) {
++                if (cardId >= 0 && mUiccController.getCardIdForDefaultEuicc()
++                        != TelephonyManager.UNSUPPORTED_CARD_ID) {
++                    successfulCardIds.add(cardId);
++                }
++
++                logl("MultiSlot: cardId=" + cardId
++                        + ", profiles=" + result.getProfiles().size());
++
++                if (result.getProfiles().isEmpty()) {
+                     loge("No profiles returned.");
+                     continue;
+                 }
+@@ -1640,6 +1654,8 @@ public class SubscriptionManagerService extends ISub.Stub {
+                 // behavior) and they don't show up in Settings SIM page.
+                 mSubscriptionDatabaseManager.getAllSubscriptions().stream()
+                         .filter(SubscriptionInfoInternal::isEmbedded)
++                        // Only reconcile profiles on successfully queried eUICCs.
++                        .filter(subInfo -> successfulCardIds.contains(subInfo.getCardId()))
+                         .filter(subInfo -> !embeddedSubs.contains(subInfo.getSubscriptionId()))
+                         .forEach(subInfo -> {
+                             logl("updateEmbeddedSubscriptions: Mark the deleted sub "

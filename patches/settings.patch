@@ -1,0 +1,276 @@
+diff --git a/src/com/android/settings/network/SimOnboardingViewModel.kt b/src/com/android/settings/network/SimOnboardingViewModel.kt
+index d3997faa453..ca8c5f5cb4f 100644
+--- a/src/com/android/settings/network/SimOnboardingViewModel.kt
++++ b/src/com/android/settings/network/SimOnboardingViewModel.kt
+@@ -228,6 +228,59 @@ class SimOnboardingViewModel(private val application: Application) : AndroidView
+         }
+         callbackIntent = createCallbackIntent(ACTION_SWITCH_TO_SUBSCRIPTION)
+ 
++        // A mapped single-port eUICC can replace its own profile in one request.
++        // Never send a preliminary disable to the default eUICC in this path.
++        if (subId >= 0 && !isDuringSimSlotMapping &&
++            telephonyManager?.isMultiSimEnabled() == true
++        ) {
++            val target = currentSimSwitchingInfo.targetSubInfo
++            val cards = telephonyManager?.uiccCardsInfo.orEmpty().filter { it.isEuicc }
++            if (cards.size > 1 && cards.none { it.isMultipleEnabledProfilesSupported }) {
++                val card = cards.singleOrNull { it.cardId == target.cardId }
++                val port = card?.ports?.singleOrNull()
++                if (!target.isEmbedded || target.subscriptionId != subId ||
++                    target.cardId < 0 || card == null || card.physicalSlotIndex < 0 ||
++                    port == null || !port.isActive || port.logicalSlotIndex < 0 ||
++                    port.portIndex < 0 || (portId >= 0 && portId != port.portIndex)
++                ) {
++                    Log.e(TAG, "MultiSlot: invalid target or unmapped port for subId=$subId")
++                    _uiState.value = SwitchingState.FAILED
++                    return
++                }
++
++                val occupants = SubscriptionUtil.getActiveSubscriptions(subscriptionManager)
++                    ?.filter { it.cardId == card.cardId || it.simSlotIndex == port.logicalSlotIndex }
++                val existing = occupants?.singleOrNull()
++                val idle = occupants?.isEmpty() == true && port.iccId.isNullOrEmpty()
++                val occupied = existing != null && existing.cardId == card.cardId &&
++                    existing.simSlotIndex == port.logicalSlotIndex &&
++                    existing.portIndex == port.portIndex &&
++                    (existing.isEmbedded || card.isRemovable)
++                if ((!idle && !occupied) || (removedSubInfo != null &&
++                        removedSubInfo.subscriptionId != existing?.subscriptionId)
++                ) {
++                    Log.e(TAG, "MultiSlot: conflicting replacement target=$subId " +
++                        "occupant=${existing?.subscriptionId} removed=${removedSubInfo?.subscriptionId}")
++                    _uiState.value = SwitchingState.FAILED
++                    return
++                }
++
++                val manager = euiccManager?.createForCardId(card.cardId)
++                if (manager == null || !manager.isEnabled) {
++                    _uiState.value = SwitchingState.FAILED
++                    return
++                }
++                currentSimSwitchingInfo.targetPhysicalSlotId = card.physicalSlotIndex
++                currentSimSwitchingInfo.targetLogicalSlotId = port.logicalSlotIndex
++                currentSimSwitchingInfo.targetPortId = port.portIndex
++                Log.i(TAG, "MultiSlot: direct activation subId=$subId cardId=${card.cardId} " +
++                    "slot=${card.physicalSlotIndex} port=${port.portIndex} " +
++                    "occupant=${existing?.subscriptionId}")
++                manager.switchToSubscription(subId, port.portIndex, callbackIntent)
++                return
++            }
++        }
++
+         val targetSlot: Int = UiccSlotUtil.getEsimSlotId(application, subId)
+         if (targetSlot < 0) {
+             Log.d(TAG, "There is no esim, the TargetSlot is $targetSlot")
+diff --git a/src/com/android/settings/network/SwitchToEuiccSubscriptionSidecar.java b/src/com/android/settings/network/SwitchToEuiccSubscriptionSidecar.java
+index 4a19e6287f6..5f6df64c974 100644
+--- a/src/com/android/settings/network/SwitchToEuiccSubscriptionSidecar.java
++++ b/src/com/android/settings/network/SwitchToEuiccSubscriptionSidecar.java
+@@ -47,6 +47,9 @@ public class SwitchToEuiccSubscriptionSidecar extends EuiccOperationSidecar {
+     private SubscriptionInfo mRemovedSubInfo;
+     private boolean mIsDuringSimSlotMapping;
+     private List<SubscriptionInfo> mActiveSubInfos;
++    private SubscriptionInfo mTargetSubInfo;
++    private int mTargetSlot;
++    private int mTargetCardId;
+ 
+     /** Returns a SwitchToEuiccSubscriptionSidecar sidecar instance. */
+     public static SwitchToEuiccSubscriptionSidecar get(FragmentManager fm) {
+@@ -91,16 +94,20 @@ public class SwitchToEuiccSubscriptionSidecar extends EuiccOperationSidecar {
+         mCallbackIntent = createCallbackIntent();
+         mSubId = subscriptionId;
+ 
+-        int targetSlot = getTargetSlot();
+-        if (targetSlot < 0) {
+-            Log.d(TAG, "There is no esim, the TargetSlot is " + targetSlot);
+-            setState(State.ERROR, Substate.UNUSED);
+-            return;
+-        }
+-
+         SubscriptionManager subscriptionManager = getContext().getSystemService(
+                 SubscriptionManager.class).createForAllUserProfiles();
+         mActiveSubInfos = SubscriptionUtil.getActiveSubscriptions(subscriptionManager);
++        mTargetSubInfo = subscriptionId == SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                ? removedSubInfo : SubscriptionUtil.getSubById(subscriptionManager, subscriptionId);
++        UiccCardInfo targetCard = resolveCard(mTargetSubInfo);
++        if (targetCard == null) {
++            Log.e(TAG, "Cannot uniquely resolve selected eSIM card; refusing operation");
++            setState(State.ERROR, Substate.UNUSED);
++            return;
++        }
++        mTargetCardId = targetCard.getCardId();
++        mTargetSlot = targetCard.getPhysicalSlotIndex();
++        int targetSlot = mTargetSlot;
+ 
+         // To check whether the esim slot's port is active. If yes, skip setSlotMapping. If no,
+         // set this slot+port into setSimSlotMapping.
+@@ -129,9 +136,18 @@ public class SwitchToEuiccSubscriptionSidecar extends EuiccOperationSidecar {
+             // 3) Enables the target esim.
+             // Note: Use INVALID_SUBSCRIPTION_ID to disable the esim profile.
+             Log.d(TAG, "Disable the enabled esim before the settings enables the target esim");
++            SubscriptionInfo toDisable = removedSubInfo != null && removedSubInfo.isEmbedded()
++                    ? removedSubInfo : findActiveSubscription(targetSlot, mPort);
++            UiccCardInfo disableCard = resolveCard(toDisable);
++            if (disableCard == null || toDisable.getPortIndex() < 0
++                    || !isCurrentActiveTarget(toDisable)) {
++                Log.e(TAG, "Cannot uniquely resolve eSIM to disable before activation");
++                setState(State.ERROR, Substate.UNUSED);
++                return;
++            }
+             mIsDuringSimSlotMapping = true;
+-            mEuiccManager.switchToSubscription(SubscriptionManager.INVALID_SUBSCRIPTION_ID, mPort,
+-                    mCallbackIntent);
++            sendSwitch(disableCard.getCardId(), disableCard.getPhysicalSlotIndex(),
++                    toDisable.getPortIndex(), SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+         } else {
+             mSwitchSlotSidecar.runSwitchToEuiccSlot(targetSlot, mPort, removedSubInfo);
+         }
+@@ -205,8 +221,51 @@ public class SwitchToEuiccSubscriptionSidecar extends EuiccOperationSidecar {
+         return port;
+     }
+ 
++    private UiccCardInfo resolveCard(SubscriptionInfo sub) {
++        if (sub == null || !sub.isEmbedded() || sub.getCardId() < 0) return null;
++        List<UiccCardInfo> cards = mTelephonyManager.getUiccCardsInfo();
++        if (cards == null) return null;
++        List<UiccCardInfo> matches = cards.stream().filter(card -> card.isEuicc()
++                && card.getCardId() == sub.getCardId() && card.getPhysicalSlotIndex() >= 0)
++                .collect(Collectors.toList());
++        if (matches.size() != 1) return null;
++        int slot = matches.get(0).getPhysicalSlotIndex();
++        if (cards.stream().filter(card -> card.getPhysicalSlotIndex() == slot).count() != 1) {
++            return null;
++        }
++        return matches.get(0);
++    }
++
++    private boolean isCurrentActiveTarget(SubscriptionInfo target) {
++        if (target == null) return false;
++        SubscriptionManager manager = getContext().getSystemService(SubscriptionManager.class)
++                .createForAllUserProfiles();
++        List<SubscriptionInfo> active = SubscriptionUtil.getActiveSubscriptions(manager);
++        if (active == null) return false;
++        return active.stream().filter(sub -> sub.isEmbedded()
++                && sub.getSubscriptionId() == target.getSubscriptionId()
++                && sub.getCardId() == target.getCardId()
++                && sub.getPortIndex() == target.getPortIndex()).count() == 1;
++    }
++
++    private SubscriptionInfo findActiveSubscription(int slot, int port) {
++        if (mActiveSubInfos == null) return null;
++        List<SubscriptionInfo> matches = mActiveSubInfos.stream().filter(sub -> {
++            UiccCardInfo card = resolveCard(sub);
++            return card != null && card.getPhysicalSlotIndex() == slot
++                    && sub.getPortIndex() == port;
++        }).collect(Collectors.toList());
++        return matches.size() == 1 ? matches.get(0) : null;
++    }
++
+     private int getTargetSlot() {
+-        return UiccSlotUtil.getEsimSlotId(getContext(), mSubId);
++        return mTargetSlot;
++    }
++
++    private void sendSwitch(int cardId, int slot, int port, int subId) {
++        Log.i(TAG, "eSIM target cardId=" + cardId + " physicalSlot=" + slot
++                + " logicalSlot=" + getLogicalSlotIndex(slot, port) + " port=" + port);
++        mEuiccManager.createForCardId(cardId).switchToSubscription(subId, port, mCallbackIntent);
+     }
+ 
+     private boolean isEsimEnabledAtTargetSlotPort(int physicalSlotIndex, int portIndex) {
+@@ -256,8 +315,18 @@ public class SwitchToEuiccSubscriptionSidecar extends EuiccOperationSidecar {
+     }
+ 
+     private void switchToSubscription() {
+-        // The SimSlotMapping is ready, then to execute activate/inactivate esim.
+-        mEuiccManager.switchToSubscription(mSubId, mPort, mCallbackIntent);
++        // Revalidate after asynchronous slot mapping before sending any command.
++        UiccCardInfo card = resolveCard(mTargetSubInfo);
++        if (card == null || card.getCardId() != mTargetCardId
++                || card.getPhysicalSlotIndex() != mTargetSlot || mPort < 0
++                || (mSubId == SubscriptionManager.INVALID_SUBSCRIPTION_ID
++                    && (mTargetSubInfo.getPortIndex() != mPort
++                        || !isCurrentActiveTarget(mTargetSubInfo)))) {
++            Log.e(TAG, "eSIM target changed or port is invalid; refusing operation");
++            setState(State.ERROR, Substate.UNUSED);
++            return;
++        }
++        sendSwitch(mTargetCardId, mTargetSlot, mPort, mSubId);
+     }
+ 
+     @Override
+diff --git a/src/com/android/settings/network/SwitchToRemovableSlotSidecar.java b/src/com/android/settings/network/SwitchToRemovableSlotSidecar.java
+index 4cf797f92b6..202b7cf1b6c 100644
+--- a/src/com/android/settings/network/SwitchToRemovableSlotSidecar.java
++++ b/src/com/android/settings/network/SwitchToRemovableSlotSidecar.java
+@@ -25,6 +25,9 @@ import android.util.Log;
+ import com.android.settings.SidecarFragment;
+ import com.android.settings.network.telephony.EuiccOperationSidecar;
+ 
++import java.util.List;
++import java.util.stream.Collectors;
++
+ /**
+  * This sidecar is responsible for switching to the removable slot. It disables the active eSIM
+  * profile before switching if there is one.
+@@ -99,13 +102,22 @@ public class SwitchToRemovableSlotSidecar extends EuiccOperationSidecar
+             // In SS mode, the esim is active, then inactivate the esim.
+             Log.i(TAG, "There is an active eSIM profile. Disable the profile first.");
+             // Use INVALID_SUBSCRIPTION_ID to disable the only active profile.
+-            mSwitchToSubscriptionSidecar.run(SubscriptionManager.INVALID_SUBSCRIPTION_ID, 0, null);
++            List<SubscriptionInfo> embedded = SubscriptionUtil.getActiveSubscriptions(subscriptionManager)
++                    .stream().filter(SubscriptionInfo::isEmbedded).collect(Collectors.toList());
++            if (embedded.size() != 1) {
++                Log.e(TAG, "Cannot uniquely identify active eSIM to disable");
++                setState(State.ERROR, Substate.UNUSED);
++                return;
++            }
++            SubscriptionInfo target = embedded.get(0);
++            mSwitchToSubscriptionSidecar.run(SubscriptionManager.INVALID_SUBSCRIPTION_ID,
++                    target.getPortIndex(), target);
+         } else if (mTelephonyManager.isMultiSimEnabled() && mRemovedSubInfo != null) {
+             // In DSDS mode+MEP, if the replaced esim is active, then it should disable that esim
+             // profile before changing SimSlotMapping process.
+             // Use INVALID_SUBSCRIPTION_ID to disable the esim profile.
+             mSwitchToSubscriptionSidecar.run(SubscriptionManager.INVALID_SUBSCRIPTION_ID,
+-                    mRemovedSubInfo.getPortIndex(), null);
++                    mRemovedSubInfo.getPortIndex(), mRemovedSubInfo);
+         } else {
+             Log.i(TAG, "Start to switch to removable slot.");
+             mSwitchSlotSidecar.runSwitchToRemovableSlot(mPhysicalSlotId, mRemovedSubInfo);
+diff --git a/src/com/android/settings/network/UiccSlotUtil.java b/src/com/android/settings/network/UiccSlotUtil.java
+index eab00ff8fb7..a2a23622a93 100644
+--- a/src/com/android/settings/network/UiccSlotUtil.java
++++ b/src/com/android/settings/network/UiccSlotUtil.java
+@@ -209,15 +209,14 @@ public class UiccSlotUtil {
+                 SubscriptionManager.class).createForAllUserProfiles();
+         SubscriptionInfo subInfo = SubscriptionUtil.getSubById(subscriptionManager, subId);
+ 
+-        // checking whether this is the removable esim. If it is, then return the removable slot id.
++        // Match internal and removable eUICCs by card ID.
+         if (subInfo != null && subInfo.isEmbedded()) {
+             List<UiccCardInfo> uiccCardInfos = telMgr.getUiccCardsInfo();
+             for (UiccCardInfo uiccCardInfo : uiccCardInfos) {
+                 if (uiccCardInfo.getCardId() == subInfo.getCardId()
+                         && uiccCardInfo.getCardId() > TelephonyManager.UNSUPPORTED_CARD_ID
+-                        && uiccCardInfo.isEuicc()
+-                        && uiccCardInfo.isRemovable()) {
+-                    Log.d(TAG, "getEsimSlotId: This subInfo is a removable esim.");
++                        && uiccCardInfo.isEuicc()) {
++                    Log.d(TAG, "getEsimSlotId: Matched eUICC by card ID.");
+                     return uiccCardInfo.getPhysicalSlotIndex();
+                 }
+             }
+diff --git a/src/com/android/settings/network/telephony/ToggleSubscriptionDialogActivity.java b/src/com/android/settings/network/telephony/ToggleSubscriptionDialogActivity.java
+index f4d2ce2b03c..84013f81bd4 100644
+--- a/src/com/android/settings/network/telephony/ToggleSubscriptionDialogActivity.java
++++ b/src/com/android/settings/network/telephony/ToggleSubscriptionDialogActivity.java
+@@ -175,7 +175,7 @@ public class ToggleSubscriptionDialogActivity extends SubscriptionActionDialogAc
+                             getString(R.string.privileged_action_disable_sub_dialog_progress));
+                     int port = mSubInfo != null ? mSubInfo.getPortIndex() : 0;
+                     mSwitchToEuiccSubscriptionSidecar.run(
+-                            SubscriptionManager.INVALID_SUBSCRIPTION_ID, port, null);
++                            SubscriptionManager.INVALID_SUBSCRIPTION_ID, port, mSubInfo);
+                     return;
+                 }
+                 Log.i(TAG, "Disabling the pSIM profile.");

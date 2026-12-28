@@ -1,0 +1,69 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index b890eab..e9d2442 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -4,6 +4,8 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
+     package="im.angry.openeuicc"
++    android:versionCode="1797095331"
++    android:versionName="v1.7.2-31-ga7287a3-multislot.1"
+     tools:ignore="ProtectedPermissions">
+ 
+     <uses-feature
+diff --git a/privapp_whitelist_im.angry.openeuicc.xml b/privapp_whitelist_im.angry.openeuicc.xml
+index 0f117b6..88d35cc 100644
+--- a/privapp_whitelist_im.angry.openeuicc.xml
++++ b/privapp_whitelist_im.angry.openeuicc.xml
+@@ -5,7 +5,5 @@
+         <permission name="android.permission.WRITE_EMBEDDED_SUBSCRIPTIONS" />
+         <permission name="android.permission.MODIFY_PHONE_STATE" />
+         <permission name="android.permission.SECURE_ELEMENT_PRIVILEGED_OPERATION" />
+-        <permission name="android.permission.FOREGROUND_SERVICE" />
+-        <permission name="android.permission.POST_NOTIFICATIONS" />
+     </privapp-permissions>
+ </permissions>
+diff --git a/app/src/main/java/im/angry/openeuicc/service/OpenEuiccService.kt b/app/src/main/java/im/angry/openeuicc/service/OpenEuiccService.kt
+index df42e0f..73ae7e4 100644
+--- a/app/src/main/java/im/angry/openeuicc/service/OpenEuiccService.kt
++++ b/app/src/main/java/im/angry/openeuicc/service/OpenEuiccService.kt
+@@ -76,21 +76,26 @@ class OpenEuiccService : EuiccService(), OpenEuiccContextMarker {
+ 
+     private val seId = EuiccChannel.SecureElementId.DEFAULT
+ 
+-    private val hasInternalEuicc by lazy {
+-        telephonyManager.uiccCardsInfoCompat.any { it.isEuicc && !it.isRemovable }
+-    }
+-
+-    // TODO: Should this be configurable?
+-    private fun shouldIgnoreSlot(physicalSlotId: Int) =
+-        if (hasInternalEuicc) {
+-            // For devices with an internal eUICC slot, ignore any removable UICC
+-            telephonyManager.uiccCardsInfoCompat.find { it.physicalSlotIndex == physicalSlotId }!!.isRemovable
+-        } else {
+-            // Otherwise, we can report at least one removable eUICC to the system without confusing
+-            // it too much.
+-            telephonyManager.uiccCardsInfoCompat.firstOrNull { it.isEuicc }?.physicalSlotIndex != physicalSlotId
++    // Support multiple internal and removable eUICCs.
++    private fun shouldIgnoreSlot(physicalSlotId: Int): Boolean {
++        val card = telephonyManager.uiccCardsInfoCompat
++            .firstOrNull { it.physicalSlotIndex == physicalSlotId }
++
++        if (card == null) {
++            Log.w(TAG, "MultiSlot: No card information for slot $physicalSlotId")
++            return true
+         }
+ 
++        Log.i(
++            TAG,
++            "MultiSlot: slot=$physicalSlotId " +
++                "isEuicc=${card.isEuicc} " +
++                "isRemovable=${card.isRemovable}"
++        )
++
++        return !card.isEuicc
++    }
++
+     private data class EuiccChannelManagerContext(
+         val euiccChannelManagerService: EuiccChannelManagerService
+     ) {

@@ -1,0 +1,8 @@
+vendor/custom/openeuicc-source a7287a3fb1402e55d07eb16ac23879f7c96f4a5e
+vendor/custom/openeuicc-deps 540216793010cabc49782bd01844cd8dd28a4c7c
+packages/apps/Settings 3e01adbaf64049d4a67ee492739eed8257da0565
+frameworks/opt/telephony 3e3411c08a55b32f42dd5d7cbcd10bc33c12f705
+device/samsung/z3s 94abd47d5e7884a00a1f73971ebe851c8bb9352b
+device/samsung/universal9830-common 4d69724f7a54ec82dd1f1d87b7051eddd23e208d
+vendor/custom/openeuicc-source/libs/lpac-jni/src/main/jni/cjson/cjson 6d9f2443ab071f86e5d9b43025a40929ec41c46c
+vendor/custom/openeuicc-source/libs/lpac-jni/src/main/jni/lpac 50cdf15ab40942b00f8819a1c2ca19997f1a6d34
