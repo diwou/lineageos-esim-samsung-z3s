@@ -32,3 +32,5 @@ A checkout without `patches/SHA256SUMS` contains documentation and capture tools
 The direct path checks DSDS, more than one eUICC, no MEP, a single active port on the target and consistent occupant information. A conflicting replacement fails the operation. Other configurations can still enter the original switching logic. Do not extrapolate these results to other devices.
 
 No signing material, system images, proprietary vendor files or raw device logs are distributed here. Keep upstream attribution and review the respective project licences before redistribution. No licence for original project material has been selected yet.
+
+[Technical guide to dual eUICC support](docs/index.md)
