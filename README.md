@@ -14,6 +14,7 @@ This is an experimental, independently signed build. Read the installation notes
 
 ## Contents
 
+- [Third-party licences and notices](THIRD_PARTY_LICENSES.md) for build 1798464222.
 - [Build notes](docs/build.md) cover source versions, integration and release checks.
 - [Device tests](docs/tests.md) record the observed behaviour and outstanding checks.
 - [Source revisions](revisions.txt) pin the six relevant projects and two native submodules.
