@@ -6,6 +6,12 @@ The reference device ran LineageOS 24.0, Android 17 (API 37), userdebug, build *
 
 The project uses Git SHA-256 object IDs and SHA-256 checksums for exported patches. The upstream commit IDs in revisions.txt retain the format of their respective source repositories. Run `git rev-parse --show-object-format` in this checkout to verify the local format.
 
+## Pre-built ROM downloads
+
+[Download the signed ROM and matching recovery](https://dirkwouters.de/lineageos-24-0-auf-dem-samsung-galaxy-s20-ultra-endlich-mit-esim-unterstuetzung/) for the **Samsung Galaxy S20 Ultra 5G (SM-G988B / z3s)** from the **Downloads** section of the German project article. The article also covers dual eSIM testing and SHA-256 verification.
+
+This is an experimental, independently signed build. Read the installation notes before flashing. Codeberg's automatic source archives contain project files and cannot be flashed as ROMs.
+
 ## Contents
 
 - [Build notes](docs/build.md) cover source versions, integration and release checks.
