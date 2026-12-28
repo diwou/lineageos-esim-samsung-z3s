@@ -1,0 +1,39 @@
+LineageOS eSIM support for Samsung z3s
+======================================
+
+Copyright 2026 Dirk Wouters, to the extent of his rights.
+Project home: https://codeberg.org/diwou/lineageos-esim-samsung-z3s
+
+The following grants apply to original contributions controlled by the
+project author. Existing third-party rights and notices remain in effect.
+
+Software
+--------
+Original implementation code in tools/ and original configuration in
+config/z3s.mk are licensed under the Apache License, Version 2.0.
+The same grant applies to original executable examples in the documentation.
+See LICENSES/Apache-2.0.txt.
+
+Documentation
+-------------
+Original prose and tables in README.md, THIRD_PARTY_LICENSES.md and docs/
+are licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+For attribution, identify Dirk Wouters, link to the project home and
+https://creativecommons.org/licenses/by-sa/4.0/ and indicate changes.
+See LICENSES/CC-BY-SA-4.0.txt.
+
+Patches and upstream material
+-----------------------------
+Original changes in patches/openeuicc.patch are licensed under GPL-3.0-only
+(see LICENSES/GPL-3.0-only.txt). Original changes to other upstream files
+are offered under the same terms as the respective file at its pinned
+revision. For newly created files in those other patches, the author's
+original contributions are licensed under Apache-2.0. Preserve all upstream
+notices. See revisions.txt and THIRD_PARTY_LICENSES.md.
+
+These grants do not relicense upstream code, quoted extracts, licence texts,
+third-party marks, firmware, device binaries or separate blog content.
+The licences in LICENSES/ include reference texts for components discussed
+in the documentation. Their presence does not put the entire project under
+each of those licences. For component-specific exceptions, consult the
+actual source tree, including the Linux kernel COPYING and LICENSES files.

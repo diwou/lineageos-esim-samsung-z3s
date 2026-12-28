@@ -1,6 +1,6 @@
 # Rebuilding the reference configuration
 
-Start with a working LineageOS 24.0 build tree for z3s, including its device, kernel and vendor dependencies. The recorded project revisions are a partial source lock. A full manifest and an independent clean build remain outstanding.
+Start with a working LineageOS 24.0 build tree for z3s, including its device, kernel and vendor dependencies. The recorded project revisions are a partial source lock. The embedded manifest was recovered from the signed target-files package. An independent clean build remains outstanding.
 
 ## Prepare a fresh tree
 

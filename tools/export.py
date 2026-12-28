@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Read only selected source diffs from the builder. Never stage or push."""
 from pathlib import Path
 import subprocess as sp

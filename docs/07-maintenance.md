@@ -9,7 +9,7 @@ The reference is the tested device state from 28 December 2026. A later branch c
 | Evidence | What it establishes | Remaining uncertainty |
 | --- | --- | --- |
 | SHA-256 checksums in patches/SHA256SUMS | Local patch bytes agree with the recorded list | The list must itself come from a trusted checkout |
-| Eight revision checks | The selected six repositories and two submodules match the recorded commits | The complete LineageOS manifest and vendor environment are outside this lock |
+| Eight revision checks | The selected six repositories and two submodules match the recorded commits | The recovered LineageOS manifest and vendor environment are outside this lock |
 | Installer verification on the original builder | Reconstructing the selected files from HEAD plus the patches reproduced the installed source edits and product wiring | This does not rebuild the ROM |
 | Signed OTA and runtime checks | The reference package passed its recorded checks and the handset booted build 1798464222 | Another device, key set or firmware revision is a separate test |
 

@@ -1,0 +1,8 @@
+LineageOS eSIM support for Samsung Galaxy S20 Ultra 5G (z3s)
+Copyright 2026 Dirk Wouters, where applicable
+https://codeberg.org/diwou/lineageos-esim-samsung-z3s
+
+This independent project modifies OpenEUICC, Android Settings, Android
+telephony and Samsung device configuration for LineageOS. The original
+authors retain their rights. See THIRD_PARTY_LICENSES.md for provenance.
+Retain applicable upstream notices with redistributed material.

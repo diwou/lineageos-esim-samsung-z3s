@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Check or install the z3s patch set in an existing LineageOS tree."""
 import argparse
 import hashlib

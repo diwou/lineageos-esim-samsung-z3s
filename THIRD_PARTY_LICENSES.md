@@ -58,3 +58,23 @@ These hashes identify the private review copies. Regenerate checksums if the pac
 - Check the kernel configuration captured after the build and include the applicable external build and installation scripts.
 - Verify OpenEUICC dependencies, source availability, build instructions and materials needed to relink the native code.
 - Confirm redistribution rights for proprietary components and provide the applicable licence texts, notices and corresponding source alongside downloads.
+
+## OpenEUICC prebuilt dependencies
+
+The pinned Android.bp imports six artifacts. The [checksum index](docs/maven.tsv)
+lists their Maven Central paths, the corresponding source JARs and POMs.
+The POMs or their parent POMs declare Apache-2.0. Compare all six local
+binaries against the recorded hashes when preparing the distribution.
+
+| Artifact | Version |
+| --- | --- |
+| com.google.errorprone:error_prone_annotations | 2.15.0 |
+| com.google.guava:listenablefuture | 1.0 |
+| com.google.zxing:core | 3.4.1 |
+| com.journeyapps:zxing-android-embedded | 4.3.0 |
+| com.squareup.okio:okio-jvm | 3.9.1 |
+| org.jspecify:jspecify | 1.0.0 |
+
+See [source distribution and relinking](docs/source-release.md) and
+[licensing by file](LICENSE). The reference texts in LICENSES/ supplement
+the component notices in the original source archives.
