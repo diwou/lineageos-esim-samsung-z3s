@@ -70,10 +70,12 @@ def integration(src, t, issues):
             count += 1
         if not count:
             issues.append('No build inputs: '+group)
-    for rel in ['build/make/envsetup.sh','build/make/Makefile','build/soong/soong_ui.bash',
-                'vendor/custom/config/z3s.mk']:
+    for rel in ['build/make/envsetup.sh','build/soong/soong_ui.bash',
+                'vendor/custom/config/z3s.mk','build/make/Makefile']:
         f=src/rel
-        if f.is_file() and not f.is_symlink():
+        if rel=='build/make/Makefile' and not f.exists() and not f.is_symlink():
+            continue
+        if f.is_file() and not f.is_symlink() and f.resolve().is_relative_to(src.resolve()):
             put(t,'integration/'+rel,checked(f),bool(f.stat().st_mode & 0o111))
             names.append(rel)
         else:
@@ -173,6 +175,17 @@ def main():
         package(args,t,issues)
     with gzip.open(tmp,'rb') as g:
         while g.read(1024*1024): pass
+    prefix='z3s-source-support-'+BUILD+'/integration/build/make/core/'
+    with tarfile.open(tmp,'r:gz') as archive:
+        for name in ('Makefile','main.mk'):
+            try:
+                entry=archive.getmember(prefix+name)
+            except KeyError:
+                entry=None
+            if entry is None or not entry.isfile() or not entry.size:
+                issues.append('Missing or empty archive input: build/make/core/'+name)
+            else:
+                print('Archive OK: build/make/core/'+name)
     tmp.rename(support)
     for n,h in ORIGINALS.items():
         shutil.copyfile(args.archives/n,out/n)
