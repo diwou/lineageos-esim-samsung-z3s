@@ -1,5 +1,7 @@
 # Dual eUICC on the Samsung Galaxy S20 Ultra 5G
 
+[ROM erzeugen (DE)](rom-de.md) · [Reconstruct the signed OTA (EN)](rom.md) · [Clean installation record](clean-install.md)
+
 This guide follows one practical question. How can the user switch profiles on a removable eUICC while leaving the built-in Vodafone line connected? On the first attempt the phone turned off Vodafone. On build `1798464222` the same operation changed only the external profile. The chapters explain why.
 
 The reference is the SM-G988B (`z3s`) with LineageOS 24.0, Android 17 and a removable eUICC. The tests cover this particular device and configuration. This is an independent project.

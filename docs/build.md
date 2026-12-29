@@ -1,5 +1,7 @@
 # Rebuilding the reference configuration
 
+To reconstruct the pinned signed OTA from a nightly and a trusted delta, follow [the ROM guide](rom.md). This chapter covers compiling Android from source.
+
 Start with a working LineageOS 24.0 build tree for z3s, including its device, kernel and vendor dependencies. The recorded project revisions are a partial source lock. The embedded manifest was recovered from the signed target-files package. An independent clean build remains outstanding.
 
 ## Prepare a fresh tree

@@ -10,3 +10,9 @@
 keys/
 out/
 __pycache__/
+*.v6delta
+*.v4delta
+*.z3s
+z3s-test-*/
+.z3s-work-*/
+.z3s-apply-*/
