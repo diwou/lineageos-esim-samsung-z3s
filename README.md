@@ -10,7 +10,7 @@ The project uses Git SHA-256 object IDs and SHA-256 checksums for exported patch
 
 [Deutsche Anleitung](docs/rom-de.md) · [English instructions](docs/rom.md) · [Clean installation record](docs/clean-install.md)
 
-Build **1798464222** targets the SM-G988B only. The V6 reconstruction matched the signed ZIP byte for byte. The clean installation test is pending. The binary patch is under private review. This repository contains the tool and documentation. Do not flash a source archive or a delta.
+Build **1798464222** targets the SM-G988B only. The 150.90 MiB compact patch reconstructed the signed OTA byte for byte. After formatting user data and sideloading that ZIP, the reference phone switched existing profiles and registered both lines again after reboot. See the [device results](docs/clean-install.md). The binary patch is under private review. This repository contains the tool and documentation. Do not flash a source archive or a delta.
 
 Use `python3 tools/z3s.py --help` to choose between reconstructing a ROM from an exact nightly and a trusted patch, preparing a patch from existing build artifacts, and checking an installed device over ADB. No command formats or flashes a phone.
 

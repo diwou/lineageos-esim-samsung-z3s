@@ -3,7 +3,7 @@
 [English](rom.md) · [Testprotokoll](clean-install.md) · [Build aus dem Quellcode](build.md)
 
 **Nur Samsung Galaxy S20 Ultra 5G SM-G988B (z3s), Build 1798464222.**
-Das Ziel ist das unabhängig signierte LineageOS 24.0 vom 28.12.2026 mit OpenEUICC als privilegierter System-App. Die Rekonstruktion des V6-ZIP wurde mit dem Original verglichen. Eine Neuinstallation mit frisch formatierten Nutzerdaten ist noch offen. Das ist kein reguläres Update der offiziellen Nightly.
+Das Ziel ist das unabhängig signierte LineageOS 24.0 vom 28.12.2026 mit OpenEUICC als privilegierter System-App. Am 29.12.2026 wurde das bytegenau rekonstruierte ZIP aus dem 150,90-MiB-Patch nach „Format data“ auf dem Testgerät installiert. Alle drei gespeicherten Profile blieben sichtbar. Vodafone und O₂ waren nach den Profilwechseln und einem Neustart wieder eingebucht. Ein neuer QR-Download steht für diesen Durchlauf noch aus. Das ist kein reguläres Update der offiziellen Nightly.
 
 ## Was brauche ich?
 
@@ -36,6 +36,8 @@ Dieser Aufruf kennt die Prüfsumme des getesteten V6-Patches. Bei einem anderen 
 | vbmeta.img | `205c51e9f1154de05f84abaeacb46cf431e2ba80215b7441b3f16c1f7fbc83d7` |
 
 ## Manueller Neuinstallationstest
+
+Auf dem Testgerät war bereits derselbe Build installiert. Die Recovery meldete beim Sideload erneut eine Warnung zur Geometrie der logischen Partitionen und anschließend Status 0. Die Ursache ist offen. Bei Fehlerstatus oder Signaturwarnung abbrechen.
 
 Dieses Protokoll gilt nur für das bereits entsperrte Testgerät mit der zum eigenen Signaturschlüssel passenden Recovery. Für Samsung-Originalsoftware, unbekannte Firmware, andere Modellvarianten oder eine unbekannte Recovery fehlt ein geprüfter Installationsweg. Auch ein Wechsel mit Datenübernahme ist ungetestet.
 

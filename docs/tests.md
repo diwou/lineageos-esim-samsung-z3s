@@ -1,6 +1,6 @@
 # Device test record · 2026-12-28
 
-[Clean installation after formatting data](clean-install.md) is pending. The results below were observed on an already configured handset.
+The [29 December repeat after formatting user data](clean-install.md) confirmed switching and reboot with existing profiles. The QR download below belongs to the earlier test on the configured handset.
 
 The numbers below describe a single device. Never hard-code subscription or card IDs. The removable eUICC was in physical slot 0 (card 1), the internal eUICC in slot 1 (card 0). Both used port 0. Android retained inactive profiles with slot and port -1.
 

@@ -2,7 +2,7 @@
 
 [Deutsch](rom-de.md) · [Test record](clean-install.md) · [Source build](build.md)
 
-**SM-G988B only.** This is an independently signed LineageOS 24.0 test build with privileged OpenEUICC. Build 1798464222 passed a byte comparison with the signed OTA. A clean installation after formatting data is pending. Do not treat this build as an official incremental update.
+**SM-G988B only.** This is an independently signed LineageOS 24.0 test build with privileged OpenEUICC. Build 1798464222 passed a byte comparison with the signed OTA. On 29 December 2026 the reference handset accepted the OTA reconstructed from the 150.90 MiB patch after formatting user data. All three profiles were visible. Vodafone and O₂ registered again after switching and reboot. A fresh QR download remains untested in this run. Do not treat this build as an official incremental update.
 
 ## Reconstruct on Linux
 
@@ -24,6 +24,8 @@ The known V6 digest is built in. For a fresh delta or compact `.z3s` patch, subs
 Run `sha256sum -c SHA256SUMS` inside the new test directory. Compare the OTA digest with the table. Stop on any mismatch. Only the signed OTA ZIP is the sideload package. Keep it zipped. Do not flash a patch, source archive or tool bundle. Recovery and vbmeta are provided for comparison.
 
 ## Manual clean installation test
+
+The same build was already installed before formatting. Recovery reported the recurring logical partition geometry warning and finished with status 0. Its cause is unresolved. Stop on a failed installation or signature warning.
 
 1. Use only the already unlocked test handset with the matching custom recovery and a known return path. Stock firmware, switching keys with data retained and other models are outside this procedure. Record firmware, recovery and both cards in the [test record](clean-install.md).
 2. Verify an off-device backup, alternative access to accounts and a way to reactivate both profiles with the carrier. Do not delete any profile. Formatting user data does not establish a blank eUICC. Charge the phone, test USB and boot the matching recovery. Stop on unexpected screens.

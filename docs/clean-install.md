@@ -1,24 +1,21 @@
 # SM-G988B · Protokoll der Neuinstallation / Clean installation record
 
-**Status: offen / pending** · Build 1798464222 · [DE](rom-de.md) · [EN](rom.md)
+**29.12.2026 · Profilwechsel und Neustart bestanden / switching and reboot passed** · Build 1798464222 · [DE](rom-de.md) · [EN](rom.md)
 
-Keep a private copy. Record pass, fail or skipped for each row. Omit phone numbers, EID, ICCID, QR codes, activation secrets and raw radio logs. Use card A for the built-in eUICC and B for the removable one.
+Das SM-G988B lief vor dem Formatieren bereits mit Build 1798464222 und passender Recovery. Die eSIM-Profile wurden nicht manuell gelöscht. Die Prüfung erfolgte vor einer Rücksicherung und ohne erneute DSDS-Konfiguration per ADB. Der Test belegt keine Erstinstallation ausgehend von Samsung-Firmware und keine Garantie für den Profilerhalt auf anderen Geräten.
 
-| Prüfschritt / Check | Erwartung / Expected | Ergebnis / Result |
-| --- | --- | --- |
-| Datum, Modell, Firmware, Recovery | SM-G988B, unlocked, matching recovery recorded | — |
-| Ausgangszustand / Baseline | A and B recorded separately, backup readable, recovery plan ready | — |
-| Patch, SHA-256, OTA | Trusted patch, all checksums match | — |
-| Format data | Recovery reports success, no manual profile deletion | — |
-| Sideload | Recovery accepts signature and reports success | — |
-| Erster Start / First boot | Setup opens before any restore, record elapsed time | — |
-| check-device | Device, build, feature, privileged app, LPA present | — |
-| Karten / Cards | Record existing profiles on A and B before downloading anything | — |
-| Testprofil / Download | Disposable profile on chosen card, other card unchanged | — |
-| A aktiv, B wechseln | Switch B1 → B2 → B1, A stays registered | — |
-| B aktiv, A schalten | Disable and enable A, B stays registered | — |
-| Telefonie, SMS, Daten | Test each provisioned line independently, record defaults | — |
-| Neustart / Reboot | Active profiles and defaults persist | — |
-| Rückweg / Recovery | Record deviations and recovery steps if needed | — |
+The starting point was the same custom build with matching recovery. The user tested existing profiles without restoring a backup or manually setting DSDS again. Stock firmware migration and a fresh eUICC were outside this test.
 
-A previous successful switch on a configured handset is separate evidence. A profile still stored on a card does not prove that downloading a new profile works. See [field checks](06-diagnostics.md).
+| Prüfschritt / Check | Ergebnis / Result |
+| --- | --- |
+| Gerät / Device | SM-G988B · G988BXXSNHYB1 · recovery matched byte for byte |
+| Rekonstruktion / Reconstruction | 150.90 MiB compact patch · OTA byte comparison and all five checksum checks passed |
+| Recovery | Format data, then ADB sideload · status 0 · recurring logical partition geometry warning, cause unresolved |
+| Erster Start / First boot | OpenEUICC visible and functional, three SIM entries, Vodafone and O₂ registered |
+| OpenEUICC | All stored profiles visible |
+| O₂ → BetterRoaming → O₂ | Vodafone stayed active on the built-in eUICC |
+| Vodafone aus/ein / off/on | O₂ stayed active on the removable eUICC |
+| Neustart / Reboot | Vodafone and O₂ both registered again |
+| Noch offen / Pending | Fresh QR download, calls, SMS, data per line and separate ADB check on this installation |
+
+The earlier QR download on the configured handset is recorded in [tests](tests.md). See [field checks](06-diagnostics.md) for repeat runs. Keep subscriber identifiers and raw logs private.
