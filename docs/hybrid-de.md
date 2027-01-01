@@ -94,9 +94,12 @@ O₂ ließ sich direkt in den SIM-Einstellungen wieder einschalten.
 Dabei verschwand `GSMA_TEST` ohne weiteren Eingriff. OpenEUICC und
 ein Neustart waren für diesen Wechsel nicht erforderlich.
 
-Die Anzeige allein klärt weder die Herkunft des Eintrags noch den
-verwendeten Aktivierungspfad. Ein Neustart bei ausgeschalteten
-Nutzerprofilen wurde auf diesem Build noch nicht geprüft.
+Im zweiten Durchlauf blieben beide Nutzerprofile der 9eSIM V3 beim
+Neustart ausgeschaltet. Danach ließ sich O₂ in den Android-Einstellungen
+wieder aktivieren. `GSMA_TEST` verschwand sofort. Die frühere Sperre
+nach dem Neustart trat auf Build `1798793689` in diesem Test nicht auf.
+Die Herkunft von `GSMA_TEST` und der intern verwendete Aktivierungspfad
+lassen sich aus der Anzeige allein nicht ableiten.
 
 ## Bedienung und Verhalten
 
