@@ -59,16 +59,40 @@ Nach einem Neustart war der Eintrag am Testgerät ungefähr 20 Sekunden
 ausgegraut und wurde dann selbständig bedienbar. Das ist eine einzelne
 Beobachtung. Welche Startbedingung zuletzt erfüllt war, wurde nicht gemessen.
 
-## Korrektur im Quellcode, Gerätetest noch offen
+Nach dem Wechsel zur physischen SIM 2 und erneutem Öffnen der Einstellungen
+blieb der Eintrag einmal über zwei Minuten gesperrt. Später zeigte er ohne
+Installation eines Updates die richtige Belegung an. Der genaue Zeitpunkt
+der Freigabe ist unbekannt.
+
+## Gerätetest mit Build 1798793689
+
+Das signierte OTA vom 1. Januar mit SHA-256
+`633bb93a4c61704c29a275560c6ac38cc940665bd00d0a3be421cd11f5d1604a`
+wurde erfolgreich installiert. Die physische SIM 2 blieb ausgewählt.
+Beim ersten Öffnen direkt nach dem Neustart war keine Sperre erkennbar.
+
+| Wechsel in den Einstellungen | Beobachtung am Testgerät |
+|---|---|
+| Physische SIM 2 → Interne eSIM | Etwa 4–5 Sekunden. Der Untertitel wechselte auf „Interne eSIM“. Vodafone und O₂ waren im Netz. |
+| Interne eSIM → Physische SIM 2 | Etwa 2–3 Sekunden. Der Untertitel wechselte auf „Physische SIM 2“. |
+| Physische SIM 2 → Interne eSIM | Erneut etwa 4–5 Sekunden. |
+
+Der Menüpunkt blieb nach den Wechseln bedienbar. Auch beim Neustart mit
+ausgewählter interner eSIM war er beim ersten Öffnen sofort nutzbar.
+Der anschließende Wechsel auf die physische SIM 2 gelang ebenfalls.
+Die Zeiten sind Schätzungen für die Umschaltung. Die Zeit bis zur
+Netzeinbuchung wurde nicht separat gemessen. Die lange Sperre aus
+Build 1798791369 trat in diesem Durchlauf nicht auf.
+
+## Bedienung und Verhalten
 
 Bei noch unbekannter Modemzuordnung steht dort „SIM-Zuordnung wird geprüft…“.
 Bei bekannter Zuordnung und fehlender Telefoniefreigabe erscheint zusätzlich
 „Wechsel derzeit gesperrt“. Es gibt keine feste Wartefrist nach dem Start.
 Untertitel und Freigabe lesen den aktuellen Compose-Zustand. Die Klickaktion
 ermittelt das Ziel beim Antippen erneut. Der Bestätigungsdialog und die
-Prüfung der Modemzuordnung bleiben erhalten. Zum Nachtest die Seite
-geöffnet lassen und beide Richtungen prüfen. Die Reaktivierung des
-letzten Profils steht ebenfalls noch aus.
+Prüfung der Modemzuordnung bleiben erhalten. Die Reaktivierung des
+letzten Profils auf der 9eSIM ist ein eigener, noch offener Test.
 
 Unter **Einstellungen → Netzwerk und Internet → SIM-Karten** erscheint
 im Compose-Bildschirm der Eintrag **Zweiter SIM-Anschluss**. Er zeigt die
