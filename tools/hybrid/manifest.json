@@ -15,7 +15,7 @@
     "packages/apps/Settings",
     "src/com/android/settings/spa/network/SimsSection.kt",
     "d714e773aadf47b2054bc280d3dadf67973f3e3dd23a30c7398e0c0be244a9d4",
-    "d5e31f6be1d9fef227c57cc61e43c95f128dfbd5b09bde5e1db86c7ee1f142fc"
+    "4af58474b7e2b64c841abf34991927c66b94b8b05096b85f8e417c07e27af8d7"
   ],
   "idle": [
     "packages/apps/Settings",
@@ -27,12 +27,12 @@
     "packages/apps/Settings",
     "res/values/strings.xml",
     "b61f43052b7d30583081fba51645954109ccaed4e6d81525ba83a1eabf08141b",
-    "32c2c35613c46b41368c1c262a6b2345d0ffd68074f596e9e514fb180b10aa6a"
+    "05ea5c2f60e6f25f93e78056c47f45e7269caad6159e002cf1b8b04ab2691bef"
   ],
   "labels-de": [
     "packages/apps/Settings",
     "res/values-de/strings.xml",
     "d27102e5a4a2b81023bbeeeaf6c98a04211c29e65474199d0fa937099c00e8c3",
-    "2064d464882c1c7de58673f5f3a07f7b621d500bfde7c6907a75032bafc8ecf4"
+    "b9609b9e7f880f0fc5acb1a737451ae149d6460983ba8afb04ec6201c8750492"
   ]
 }

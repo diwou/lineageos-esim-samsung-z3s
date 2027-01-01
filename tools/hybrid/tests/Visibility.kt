@@ -12,5 +12,14 @@ fun main() {
         check(showZ3sProfile(true,false,999,state.copy(known=false)))
     }
     check(showZ3sProfile(true,false,999,null))
-    println("17 profile checks OK")
+    var current: Int? = 1
+    val next = { z3sDestination(current) }
+    check(next() == 2)
+    current = 2
+    check(next() == 1)
+    current = null
+    check(next() == 0)
+    current = 1
+    check(next() == 2)
+    println("17 profile and 4 destination checks OK")
 }

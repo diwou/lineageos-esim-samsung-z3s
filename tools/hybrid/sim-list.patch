@@ -21,7 +21,7 @@
  import android.content.Context
  import android.content.Intent
  import android.os.UserManager
-@@ -56,19 +70,138 @@
+@@ -56,19 +70,153 @@
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.launch
  
@@ -34,6 +34,12 @@
 +// Only hide an inactive profile when both mapped positions are accounted for.
 +private fun showZ3sProfile(embedded: Boolean, active: Boolean, id: Int, state: HybridState?): Boolean =
 +    !embedded || active || id < 0 || state == null || !state.known || id in state.byCard
++
++private fun z3sDestination(current: Int?): Int = when (current) {
++    1 -> 2
++    2 -> 1
++    else -> 0
++}
 +
 +private fun z3sState(tm: TelephonyManager): HybridState? {
 +    if (tm.activeModemCount != 2) return null
@@ -77,20 +83,29 @@
 +        val canChange = allowed && !busy && user?.isAdminUser == true &&
 +            !user.hasUserRestriction(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)
 +        val current = state?.second
-+        val target = if (current == 1) 2 else 1
-+        val summaryText = stringResource(when {
++        val target = z3sDestination(current)
++        val routeText = stringResource(when {
 +            busy -> R.string.z3s_busy
 +            current == 1 -> R.string.z3s_internal
 +            current == 2 -> R.string.z3s_tray
 +            else -> R.string.z3s_unknown
 +        })
++        val summaryText = if (current != null && !allowed && !busy) {
++            routeText + " · " + stringResource(R.string.z3s_wait)
++        } else routeText
++        // RestrictedPreference remembers the model while restrictions stay unchanged.
++        // Its callbacks must read current values even if the wrapper retains them.
++        val currentSummary by androidx.compose.runtime.rememberUpdatedState(summaryText)
++        val changeEnabled by androidx.compose.runtime.rememberUpdatedState(canChange && current != null)
 +        Category {
 +            RestrictedPreference(
 +                model = object : PreferenceModel {
 +                    override val title = context.getString(R.string.z3s_title)
-+                    override val summary = { summaryText }
-+                    override val enabled = { canChange && current != null }
-+                    override val onClick: () -> Unit = { requested = target }
++                    override val summary = { currentSummary }
++                    override val enabled = { changeEnabled }
++                    override val onClick: () -> Unit = {
++                        if (changeEnabled && !busy) requested = z3sDestination(state?.second)
++                    }
 +                },
 +                restrictions = Restrictions(keys = listOf(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)),
 +            )
@@ -168,16 +183,18 @@
      val context = LocalContext.current
      val checked =
          remember(subInfo.subscriptionId) {
-@@ -78,7 +211,7 @@
+@@ -78,7 +226,9 @@
      val isEuiccAvailable by
          remember(subInfo.cardId) { EuiccRepository(context).isAvailableFlow(subInfo.cardId) }
              .collectAsStateWithLifecycle(initialValue = false)
 -    val isAvailable = !subInfo.isEmbedded || isEuiccAvailable
-+    val isAvailable = !switching && (!subInfo.isEmbedded || isEuiccAvailable)
++    val isAvailable by androidx.compose.runtime.rememberUpdatedState(
++        !switching && (!subInfo.isEmbedded || isEuiccAvailable)
++    )
      val phoneNumber = phoneNumber(subInfo)
      val canDisablePhysicalSubscription by
          remember { flow { emit(SubscriptionRepository(context).canDisablePhysicalSubscription()) } }
-@@ -96,11 +229,12 @@
+@@ -96,11 +246,12 @@
              object : SwitchPreferenceModel {
                  override val title = subInfo.displayName.toString()
                  override val summary = {

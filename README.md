@@ -44,7 +44,7 @@ The direct path checks DSDS, more than one eUICC, no MEP, a single active port o
 
 No signing material, system images, proprietary vendor files or raw device logs are distributed here. Keep upstream attribution and review the respective project licences before redistribution.
 
-[Hybrid SIM 2 and internal eSIM (DE)](docs/hybrid-de.md) · Hardware switching tested on 1798726561. The Settings integration awaits device testing.
+[Hybrid SIM 2 and internal eSIM (DE)](docs/hybrid-de.md) · Hardware switching tested on 1798726561. Settings profile filtering observed on 1798791369. The menu refresh fix awaits device testing.
 
 [Technical guide to dual eUICC support](docs/index.md)
 

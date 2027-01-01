@@ -39,7 +39,36 @@ kann daher als PRESENT erscheinen. Vor der ersten Umschaltung kann er
 als ABSENT erscheinen, obwohl eine Karte eingelegt ist. Cache und
 Telefondatenbank unverändert lassen. Sie enthalten persönliche Kennungen.
 
-## Neuer Settings-Entwurf, noch ohne Gerätetest
+## Gerätetest mit Build 1798791369
+
+Das signierte OTA vom 1. Januar hat den SHA-256-Wert
+`8a49374cab243e0d4a7ad4c23da092fa740d63f038d552f44e1fcb328b585440`.
+Nach der Installation zeigte die SIM-Liste zunächst drei Profile von SIM 1
+und der internen eSIM. Nach der Bestätigung von „Physische SIM 2“ waren
+je zwei Profile von SIM 1 und SIM 2 sichtbar. Vodafone verschwand aus
+der Liste. Die Voreinstellung für Anrufe wechselte auf „Jedes Mal fragen“.
+Eine Netzeinbuchung beider Adapter ist damit nicht bestätigt.
+
+Der Untertitel blieb irrtümlich bei „Interne eSIM“. Das verwendete
+RestrictedPreference speichert sein Modell, solange die Administratorsperre
+unverändert bleibt. Dadurch kann auch das nächste Klickziel veraltet sein.
+Bei dieser Version die Seite verlassen und neu öffnen. Nur dann den
+Rückwechsel bestätigen, wenn der Dialog „Interne eSIM“ als Ziel zeigt.
+
+Nach einem Neustart war der Eintrag am Testgerät ungefähr 20 Sekunden
+ausgegraut und wurde dann selbständig bedienbar. Das ist eine einzelne
+Beobachtung. Welche Startbedingung zuletzt erfüllt war, wurde nicht gemessen.
+
+## Korrektur im Quellcode, Gerätetest noch offen
+
+Bei noch unbekannter Modemzuordnung steht dort „SIM-Zuordnung wird geprüft…“.
+Bei bekannter Zuordnung und fehlender Telefoniefreigabe erscheint zusätzlich
+„Wechsel derzeit gesperrt“. Es gibt keine feste Wartefrist nach dem Start.
+Untertitel und Freigabe lesen den aktuellen Compose-Zustand. Die Klickaktion
+ermittelt das Ziel beim Antippen erneut. Der Bestätigungsdialog und die
+Prüfung der Modemzuordnung bleiben erhalten. Zum Nachtest die Seite
+geöffnet lassen und beide Richtungen prüfen. Die Reaktivierung des
+letzten Profils steht ebenfalls noch aus.
 
 Unter **Einstellungen → Netzwerk und Internet → SIM-Karten** erscheint
 im Compose-Bildschirm der Eintrag **Zweiter SIM-Anschluss**. Er zeigt die
