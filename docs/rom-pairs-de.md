@@ -1,5 +1,7 @@
 # Private ROM-Deltas für z3s
 
+Siehe auch [Privater Prüflauf mit Quellpaketen](release-de.md).
+
 Der Generator verarbeitet zwei vollständige BLOCK-OTAs. Ein Entwickler
 muss das Ziel mit den gewünschten Änderungen bereits gebaut, signiert
 und geprüft haben. Ein anderer Nutzer kann genau dieses ZIP anschließend

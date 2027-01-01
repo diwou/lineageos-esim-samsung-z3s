@@ -767,7 +767,7 @@ def identify(img):
     raise ValueError(f"Unbekanntes Format: +1024={sb[:8].hex()}, +1080={sb[56:58].hex()}")
 
 
-def extmap(debug, img, path, bs, info):
+def extmap(debug, img, path, bs, info, *, logical_ranges=False):
     # debugfs defaults to read-only. Never pass arbitrary commands or mount an image.
     if any(c in path for c in '"\\\r\n\0'):
         return None, None
@@ -818,6 +818,8 @@ def extmap(debug, img, path, bs, info):
             pos += len(zero)
     if crc != info.CRC:
         return None, None
+    if logical_ranges:
+        return sorted(ext), sha.hexdigest()
     return [(a, a + n) for _, a, n in ext], sha.hexdigest()
 
 
@@ -1687,6 +1689,9 @@ def build(args, br):
                                               indent=2, sort_keys=True) + "\n")
                 log("pair.json SHA-256", digest(profile))
             export_files(ota, result, patch)
+        if getattr(args, "staging", None):
+            result.rename(args.staging)
+            return
         deliver(result, args.out)
 
 
@@ -1757,6 +1762,10 @@ def main():
     global VENDOR, SYSTEM_ONLY
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
+    release = sub.add_parser("release", help="Private pair, PNG cleanup, audit and source review")
+    if sys.argv[1:2] == ["release"]:
+        import z3s_release
+        z3s_release.options(release)
     b = sub.add_parser("build", help="Generate and audit the pinned private build")
     b.add_argument("--base", type=Path, default=BASE)
     b.add_argument("--target", type=Path, default=TARGET)
@@ -1789,6 +1798,8 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     os.environ["LC_ALL"] = "C"
+    if args.operation == "release":
+        return z3s_release.run(args)
     if args.operation == "check-device":
         return device()
     need(args.out.is_dir(), "Ausgabeverzeichnis fehlt")
