@@ -84,6 +84,20 @@ Die Zeiten sind Schätzungen für die Umschaltung. Die Zeit bis zur
 Netzeinbuchung wurde nicht separat gemessen. Die lange Sperre aus
 Build 1798791369 trat in diesem Durchlauf nicht auf.
 
+### Letztes aktives Profil auf der 9eSIM V3
+
+Mit Vodafone auf der internen eSIM wurde O₂ auf SIM 1 ausgeschaltet.
+BetterRoaming war bereits aus. Android zeigte daraufhin auf SIM 1
+vorübergehend einen eingeschalteten Eintrag namens `GSMA_TEST` mit
+dem Symbol einer physischen SIM. Beide Nutzerprofile blieben sichtbar.
+O₂ ließ sich direkt in den SIM-Einstellungen wieder einschalten.
+Dabei verschwand `GSMA_TEST` ohne weiteren Eingriff. OpenEUICC und
+ein Neustart waren für diesen Wechsel nicht erforderlich.
+
+Die Anzeige allein klärt weder die Herkunft des Eintrags noch den
+verwendeten Aktivierungspfad. Ein Neustart bei ausgeschalteten
+Nutzerprofilen wurde auf diesem Build noch nicht geprüft.
+
 ## Bedienung und Verhalten
 
 Bei noch unbekannter Modemzuordnung steht dort „SIM-Zuordnung wird geprüft…“.
@@ -91,8 +105,7 @@ Bei bekannter Zuordnung und fehlender Telefoniefreigabe erscheint zusätzlich
 „Wechsel derzeit gesperrt“. Es gibt keine feste Wartefrist nach dem Start.
 Untertitel und Freigabe lesen den aktuellen Compose-Zustand. Die Klickaktion
 ermittelt das Ziel beim Antippen erneut. Der Bestätigungsdialog und die
-Prüfung der Modemzuordnung bleiben erhalten. Die Reaktivierung des
-letzten Profils auf der 9eSIM ist ein eigener, noch offener Test.
+Prüfung der Modemzuordnung bleiben erhalten.
 
 Unter **Einstellungen → Netzwerk und Internet → SIM-Karten** erscheint
 im Compose-Bildschirm der Eintrag **Zweiter SIM-Anschluss**. Er zeigt die
