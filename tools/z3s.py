@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Local SM-G988B OTA builder and verifier for build 1798464222. Never writes to a phone."""
+"""Local SM-G988B OTA builder and verifier for pinned OTA pairs. Never writes to a phone."""
 
-import csv
+import csv, json
 import argparse, hashlib, mmap, os, shutil, struct, sys, tempfile, zipfile
 from pathlib import Path
 import subprocess, zlib
@@ -189,7 +189,7 @@ KERNEL = "d978cb226719bc5027e86a101d5981367ad1163fc500bf2fb993c61d380a08b5"
 LENS = struct.Struct("<II")
 
 
-def kernel(image):
+def kernel(image, verify=True):
     need(len(image) >= 48 and image[:8] == b"ANDROID!", "Bootkopf fehlt")
     n = struct.unpack_from("<I", image, 8)[0]
     v = struct.unpack_from("<I", image, 40)[0]
@@ -199,7 +199,8 @@ def kernel(image):
         "Kernelbereich ungültig",
     )
     k = image[page : page + n]
-    need(hashlib.sha256(k).hexdigest() == KERNEL, "Abweichender Kernel")
+    if verify:
+        need(hashlib.sha256(k).hexdigest() == KERNEL, "Abweichender Kernel")
     return image[:page], k, image[page + n :]
 
 
@@ -514,11 +515,7 @@ def vendor_plan(base, target, zb, zt, ota, log, rec_sha):
             "| ungeklärt:",
             unknown,
         )
-        need(
-            (files, touched, len(mask), unknown)
-            == (EXPECTED_FILES, EXPECTED_TOUCHED, EXPECTED_SHARED, 0),
-            "Vendor-Befund weicht von der geprüften Referenz ab. Keine Ausgabe.",
-        )
+        vendor_counts(files, touched, len(mask), unknown)
         plan = {}
         for idx, parts in sorted(mask.items()):
             # Merge only overlapping regions. Adjacent files can move independently.
@@ -1066,9 +1063,12 @@ def audit(part, data, masks, ctx, locations):
         sum(m == "unklar" or (m == "ja" and n is None) for n, _, m in rows),
     )
     residual(part, img, order, masks, used, unknown, fs, bs, debug if fs == "ext" else None, log)
-    expected = EXPECTED_MATCHES
+    matches = sum(m == "ja" for _, _, m in rows)
+    # Hybrid builds replace vendor services. Check every matched file regardless of count.
+    if DYNAMIC:
+        log("Dateien", part, len(rows), "Extraktionstreffer", matches)
     need(
-        sum(m == "ja" for _, _, m in rows) == expected[part]
+        (bool(rows) and (part != "vendor" or matches > 0) if DYNAMIC else matches == EXPECTED_MATCHES[part])
         and all(n is not None and (m == "nein" or (m == "ja" and n == 0)) for n, _, m in rows),
         "Extraktionsbefund abweichend oder unvollständig: " + part,
     )
@@ -1337,14 +1337,129 @@ def replay(tool, base, patch, folder, reference=None, ctx=None):
     return out
 
 
+HYBRID = "1798793689"
+HYBRID_HASH = "633bb93a4c61704c29a275560c6ac38cc940665bd00d0a3be421cd11f5d1604a"
+HYBRID_NAME = "lineage-24.0-20270101-UNOFFICIAL-z3s-signed.zip"
+RELEASES = Path("/software/lineageos/releases")
+META = "META-INF/com/android/metadata"
+DYNAMIC = False
+BUILD_ID = "1798464222"
+
+
+def check_hash(value):
+    need(isinstance(value, str) and re.fullmatch("[a-f0-9]{64}", value), "Ungültige SHA-256")
+    return value
+
+
+def metadata(z):
+    names = z.namelist()
+    need(len(names) == len(set(names)), "Doppelte ZIP-Einträge")
+    fields = {}
+    for line in z.read(META).decode().splitlines():
+        if not line.strip():
+            continue
+        key, sep, value = line.partition("=")
+        need(sep and key not in fields, "Ungültige OTA-Metadaten")
+        fields[key] = value.strip()
+    need(fields.get("pre-device") == "z3s" and fields.get("ota-type") == "BLOCK"
+         and not {"ota-wipe", "ota-downgrade", "pre-build", "pre-build-incremental"} & fields.keys(),
+         "Nur vollständige z3s-BLOCK-OTAs ohne Wipe oder Downgrade")
+    for p in PARTS:
+        z.getinfo(p + ".new.dat.br")
+        z.getinfo(p + ".transfer.list")
+    return fields["post-build-incremental"]
+
+
+def select_target(root):
+    pattern = f"z3s-sign-*/firmware/releases/hybrid-{HYBRID}/{HYBRID_NAME}"
+    hits = [p for p in sorted(root.glob(pattern)) if
+            p.with_name("lineage_z3s-signed-target_files.zip").is_file() and digest(p) == HYBRID_HASH]
+    need(hits, "Geprüftes Hybrid-OTA samt signierten target_files fehlt unter " + str(root))
+    return hits[0]
+
+
+def validate_profile(d):
+    need(isinstance(d, dict) and d.get("format") == "z3s-private-1", "Profilformat falsch")
+    for key in ("base", "target", "kernel", "recovery", "vbmeta"):
+        check_hash(d[key])
+    need(isinstance(d["name"], str) and re.fullmatch(
+        r"lineage-24\.0-[0-9]{8}-UNOFFICIAL-z3s-signed\.zip", d["name"]), "Zielname falsch")
+    need(isinstance(d["build"], str) and re.fullmatch("[0-9]{10}", d["build"])
+         and int(d["build"]) >= int(HYBRID), "Buildnummer falsch")
+    if d["build"] == HYBRID:
+        need(d["target"] == HYBRID_HASH and d["name"] == HYBRID_NAME, "Hybrid-Referenz falsch")
+    return d
+
+
+def create_profile(target, base_hash, target_hash):
+    need(digest(target) == check_hash(target_hash), "Abweichendes Ziel-OTA")
+    with zipfile.ZipFile(target) as z:
+        build_id = metadata(z)
+        recovery = z.read("recovery.img")
+        k = kernel(recovery, verify=False)[1]
+        need(k == kernel(z.read("boot.img"), verify=False)[1], "Kernelvergleich fehlgeschlagen")
+        sha = lambda data: hashlib.sha256(data).hexdigest()
+        return validate_profile(dict(format="z3s-private-1", name=target.name, build=build_id,
+            base=base_hash, target=target_hash, kernel=sha(k), recovery=sha(recovery),
+            vbmeta=sha(z.read("vbmeta.img"))))
+
+
+def read_profile(path, expected):
+    raw = path.read_bytes()
+    need(hashlib.sha256(raw).hexdigest() == check_hash(expected), "Profil-Prüfsumme falsch")
+    d = validate_profile(json.loads(raw))
+    check_hash(d["patch"])
+    return d
+
+
+def configure(args):
+    # One invocation processes exactly one pair. Legacy commands retain their pinned values.
+    global DYNAMIC, BASE_HASH, TARGET_HASH, BUILD_ID, DST, KERNEL, REC_HASH, VB_HASH
+    if args.operation == "pair":
+        if args.target is None:
+            args.target = select_target(RELEASES)
+        elif not args.target_sha256:
+            need(args.target.name == HYBRID_NAME, "Für neue Ziele --target-sha256 angeben")
+        base_hash = check_hash(args.base_sha256 or BASE_HASH)
+        need(digest(args.base) == base_hash, "Nightly-Prüfsumme falsch")
+        with zipfile.ZipFile(args.base) as z:
+            metadata(z)
+        d = create_profile(args.target, base_hash, args.target_sha256 or HYBRID_HASH)
+        args.profile_data = d
+        args.reuse = None
+    else:
+        d = read_profile(args.profile, args.profile_sha256)
+        args.sha256 = d["patch"]
+    BASE_HASH, TARGET_HASH, BUILD_ID, DST = d["base"], d["target"], d["build"], d["name"]
+    KERNEL, REC_HASH, VB_HASH = d["kernel"], d["recovery"], d["vbmeta"]
+    DYNAMIC = True
+    say("Privater Lauf für", BUILD_ID, "| Basis", BASE_HASH, "| Ziel", TARGET_HASH)
+
+
+def vendor_counts(files, touched, shared, unknown):
+    if DYNAMIC:
+        need(files > 0 and not unknown and 0 <= touched <= files and bool(shared) == bool(touched),
+             "Unvollständige Vendor-Zuordnung")
+    else:
+        need((files, touched, shared, unknown) == (EXPECTED_FILES, EXPECTED_TOUCHED, EXPECTED_SHARED, 0),
+             "Vendor-Befund weicht von der geprüften Referenz ab. Keine Ausgabe.")
+
+
 def app_check(args, log):
     tf = args.target.with_name("lineage_z3s-signed-target_files.zip")
     need(tf.is_file(), "target_files-Archiv fehlt")
     with zipfile.ZipFile(tf) as z:
         need(
-            b"ro.build.version.incremental=1798464222" in z.read("SYSTEM/build.prop").splitlines(),
+            f"ro.build.version.incremental={BUILD_ID}".encode() in z.read("SYSTEM/build.prop").splitlines(),
             "Abweichende target_files-Version",
         )
+        if DYNAMIC:
+            need(len(z.namelist()) == len(set(z.namelist())), "Doppelte target_files-Einträge")
+            for part in PARTS:
+                need(any(i.filename.startswith(part.upper()+"/") and i.file_size for i in z.infolist()),
+                     "Partition fehlt in target_files: " + part)
+            need("VENDOR/bin/hw/android.hardware.radio-service.samsung" in z.namelist()
+                 and "VENDOR/bin/hw/rild" not in z.namelist(), "Hybrid-Funkdienst fehlt oder rild vorhanden")
         for path in [
             "SYSTEM_EXT/priv-app/OpenEUICC/OpenEUICC.apk",
             "SYSTEM_EXT/etc/permissions/privapp_whitelist_im.angry.openeuicc.xml",
@@ -1420,7 +1535,7 @@ def export_files(ota, folder, patch=None):
         meta = z.read("META-INF/com/android/metadata")
         need(
             b"pre-device=z3s" in meta.splitlines()
-            and b"post-build-incremental=1798464222" in meta.splitlines(),
+            and f"post-build-incremental={BUILD_ID}".encode() in meta.splitlines(),
             "OTA-Metadaten falsch",
         )
         (folder / "ota-metadata.txt").write_bytes(meta)
@@ -1428,18 +1543,21 @@ def export_files(ota, folder, patch=None):
     names = [DST, "recovery.img", "vbmeta.img", "ota-metadata.txt"]
     if patch:
         names.append(patch.name)
+        if DYNAMIC:
+            names.append("pair.json")
     (folder / "SHA256SUMS").write_text(
         "".join(f"{digest(folder/name)}  {name}\n" for name in names)
     )
     (folder / "TEST.txt").write_text(
-        "SM-G988B / z3s · 1798464222\nOTA bytegeprüft. Gerätetest offen.\n"
+        f"SM-G988B / z3s · {BUILD_ID}\nOTA bytegeprüft. Gerätetest offen.\n"
         "Die ZIP ist das Installationspaket. Keine Delta-Datei flashen.\n"
-        "Vor dem Zurücksetzen docs/rom-de.md lesen. Keine automatische Geräteaktion.\n"
+        "Private Prüfung. Keine Freigabe. Keine automatische Geräteaktion.\n"
     )
 
 
 def build(args, br):
-    need(digest(args.target) == TARGET_HASH, "Falsches Ziel-ZIP")
+    if not DYNAMIC:
+        need(digest(args.target) == TARGET_HASH, "Falsches Ziel-ZIP")
     need(
         shutil.which("debugfs")
         or any(
@@ -1466,7 +1584,7 @@ def build(args, br):
 
             log("[1/4] Referenzen, OpenEUICC und Eingabedateien")
             app_check(args, log)
-            baseline = result / "z3s-1798464222.v6delta"
+            baseline = result / f"z3s-{BUILD_ID}.v6delta"
             if args.reuse:
                 shutil.copyfile(args.reuse, baseline)
                 need(digest(baseline) == V6_HASH, "Patch während des Kopierens verändert")
@@ -1490,7 +1608,7 @@ def build(args, br):
             log("[3/4] AVB-Hashbäume und abschließender Vergleich")
             patch = baseline
             if edits:
-                candidate = tmp / "z3s-1798464222.z3s"
+                candidate = tmp / f"z3s-{BUILD_ID}.z3s"
                 second = tmp / "compact"
                 second.mkdir()
                 try:
@@ -1523,6 +1641,12 @@ def build(args, br):
             log(
                 "V6-Inventar vor optionaler Baumoptimierung. Eingebettete Bestandteile offen. Keine Lizenzfreigabe."
             )
+            if DYNAMIC:
+                need(digest(args.base) == BASE_HASH, "Nightly während des Laufs verändert")
+                profile = result / "pair.json"
+                profile.write_text(json.dumps(dict(args.profile_data, patch=digest(patch)),
+                                              indent=2, sort_keys=True) + "\n")
+                log("pair.json SHA-256", digest(profile))
             export_files(ota, result, patch)
         deliver(result, args.out)
 
@@ -1535,7 +1659,7 @@ def deliver(result, parent):
     result.rename(dst)
     say("Fertig. Privater Ordner:", dst)
     say("Geprüftes OTA:", dst / DST)
-    say("Kein Gerät geändert. Testplan in docs/rom-de.md.")
+    say("Kein Gerät geändert. Keine Veröffentlichung.")
 
 
 def apply(args, br):
@@ -1605,6 +1729,20 @@ def main():
     a.add_argument("patch", type=Path)
     a.add_argument("--sha256", type=str.lower)
     a.add_argument("--out", type=Path, default=Path.cwd())
+    pair = sub.add_parser("pair", help="Create a private hybrid delta for two verified full OTAs")
+    pair.add_argument("--base", type=Path, default=BASE)
+    pair.add_argument("--target", type=Path)
+    pair.add_argument("--base-sha256")
+    pair.add_argument("--target-sha256")
+    pair.add_argument("--vendor", type=Path, default=VENDOR)
+    pair.add_argument("--out", type=Path, default=Path.home())
+    pair.add_argument("--no-avb", action="store_true")
+    restore = sub.add_parser("restore", help="Restore using a separately trusted profile hash")
+    restore.add_argument("base", type=Path)
+    restore.add_argument("patch", type=Path)
+    restore.add_argument("profile", type=Path)
+    restore.add_argument("--profile-sha256", required=True)
+    restore.add_argument("--out", type=Path, default=Path.cwd())
     sub.add_parser("check-device", help="Read-only ADB check after a manual installation")
     args = parser.parse_args()
     os.umask(0o077)
@@ -1613,14 +1751,17 @@ def main():
         return device()
     need(args.out.is_dir(), "Ausgabeverzeichnis fehlt")
     need(
-        shutil.disk_usage(args.out).free >= (9 if args.operation == "build" else 6) * 1024**3,
+        shutil.disk_usage(args.out).free >= (9 if args.operation in ("build", "pair") else 6) * 1024**3,
         "Freien Platz prüfen (Build 9 GiB, Anwendung 6 GiB)",
     )
+    if args.operation in ("pair", "restore"):
+        configure(args)
     br = resolve()
     tool("dump.erofs")
     say("Prüfe Nightly", args.base)
-    need(digest(args.base) == BASE_HASH, "Falsches Nightly")
-    if args.operation == "build":
+    if args.operation != "pair":
+        need(digest(args.base) == BASE_HASH, "Falsches Nightly")
+    if args.operation in ("build", "pair"):
         VENDOR = args.vendor
         build(args, br)
     else:

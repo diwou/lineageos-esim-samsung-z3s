@@ -90,5 +90,85 @@ class TestZ3s(unittest.TestCase):
             )
 
 
+class PairTests(unittest.TestCase):
+    def setUp(self):
+        import struct
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.root = Path(td.name)
+        self.target = self.root / "lineage-24.0-20270102-UNOFFICIAL-z3s-signed.zip"
+        header = bytearray(2048)
+        header[:8] = b"ANDROID!"
+        struct.pack_into("<I", header, 8, 3)
+        struct.pack_into("<I", header, 36, 2048)
+        self.image = bytes(header) + b"abc"
+        self.write_ota()
+
+    def write_ota(self, extra="", boot=None):
+        with zipfile.ZipFile(self.target, "w") as f:
+            f.writestr(z.META, "pre-device=z3s\nota-type=BLOCK\npost-build-incremental=1798890000\n"+extra)
+            for p in z.PARTS:
+                f.writestr(p+".new.dat.br", b"x")
+                f.writestr(p+".transfer.list", b"x")
+            f.writestr("boot.img", boot or self.image)
+            f.writestr("recovery.img", self.image)
+            f.writestr("vbmeta.img", b"vbmeta")
+
+    def profile(self):
+        return z.create_profile(self.target, "b"*64, z.digest(self.target))
+
+    def test_hash_binding(self):
+        import json
+        d = self.profile()
+        self.assertEqual(d["kernel"], hashlib.sha256(b"abc").hexdigest())
+        d["patch"] = "a"*64
+        p = self.root/"pair.json"
+        p.write_text(json.dumps(d))
+        h = z.digest(p)
+        self.assertEqual(z.read_profile(p,h), d)
+        p.write_text(json.dumps(dict(d, patch="c"*64)))
+        with self.assertRaises(ValueError):
+            z.read_profile(p,h)
+        with self.assertRaises(ValueError):
+            z.create_profile(self.target, "a"*64, "c"*64)
+
+    def test_metadata(self):
+        for extra in ("ota-wipe=yes", "ota-downgrade=yes", "pre-build=x", "pre-device=other"):
+            self.write_ota(extra)
+            with self.assertRaises(ValueError):
+                self.profile()
+
+    def test_bad_kernel(self):
+        self.write_ota(boot=self.image[:-1]+b"z")
+        with self.assertRaises(ValueError):
+            self.profile()
+
+    def test_pins_and_names(self):
+        d = self.profile()
+        for change in (dict(name="../file.zip"), dict(build=z.HYBRID, name=z.HYBRID_NAME),
+                       dict(build="1798464222"), dict(target="bad")):
+            with self.assertRaises(ValueError):
+                z.validate_profile(dict(d, **change))
+
+    def test_vendor(self):
+        with self.assertRaises(ValueError):
+            z.vendor_counts(270, 10, 8, 0)
+        with patch.object(z, "DYNAMIC", True):
+            z.vendor_counts(270, 10, 8, 0)
+            for case in [(0,0,0,0), (270, 10, 8, 1), (270, 10, 0, 0)]:
+                with self.assertRaises(ValueError):
+                    z.vendor_counts(*case)
+
+    def test_export(self):
+        d = self.profile()
+        with patch.multiple(z, BUILD_ID=d["build"], TARGET_HASH=d["target"],
+                            REC_HASH=d["recovery"], VB_HASH=d["vbmeta"], DST=d["name"]):
+            result = self.root/"output"
+            result.mkdir()
+            z.export_files(self.target, result)
+            self.assertEqual(z.digest(result/d["name"]), d["target"])
+            self.assertIn(d["build"], (result/"TEST.txt").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

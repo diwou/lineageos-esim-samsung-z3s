@@ -1,5 +1,7 @@
 # Vom Nightly zum Testgerät
 
+[Privater Generator für Hybrid-Builds und weitere Nightlys](rom-pairs-de.md)
+
 [English](rom.md) · [Testprotokoll](clean-install.md) · [Build aus dem Quellcode](build.md)
 
 **Nur Samsung Galaxy S20 Ultra 5G SM-G988B (z3s), Build 1798464222.**
