@@ -12,7 +12,21 @@ Android-Quellpatches an neue Revisionen an.
 Die Voreinstellung kombiniert das Nightly vom 27.12.2026 mit dem
 [Hybrid-Build 1798793689](hybrid-de.md) vom 01.01.2027. Beide
 SHA-256-Werte stehen im Werkzeug. Der Gerätetest betraf das signierte
-Original. Die erste vollständige Delta-Prüfung mit diesen Dateien steht aus.
+Original. Der Erstellerlauf rekonstruierte es bytegenau. Der getrennte
+Aufruf von `restore` mit Nightly, Delta und Profil bestätigte dieselbe
+Zielprüfsumme. Beide Läufe verwendeten Brotli 1.1.0 aus dem Android-Build.
+Der getrennte Lauf belegt noch keine Übertragbarkeit auf andere Rechner.
+
+| Datei | SHA-256 |
+| --- | --- |
+| Nightly 27.12.2026 | `a407b0fa06d2c59b1a49e9bbfdeae85341d2ab91c3d588ccaf05a493170a372e` |
+| z3s-1798793689.z3s (158,58 MiB) | `762e0f7a96bfeef6856a771e43e350a519c4c0f17a31dc1aff2b147b2af93a55` |
+| pair.json | `b050f24d4f1a739ac42009b2aff7ebcf529472fac24f0206b1d67772a6bf6066` |
+| Hybrid-OTA 01.01.2027 | `633bb93a4c61704c29a275560c6ac38cc940665bd00d0a3be421cd11f5d1604a` |
+
+Im V6-Inventar überschnitten sich die Literalbytes mit keiner der
+271 identifizierten Vendor-Dateien und keiner der zwei identifizierten
+Dateien in system_ext. Das Inventar entstand vor der AVB-Optimierung.
 
 Wie beim [Dezember-Generator](rom-de.md) werden Linux, Python ab 3.11,
 Brotli, zlib und dump.erofs benötigt. Zum Erstellen kommen ein C-Compiler,
@@ -36,6 +50,23 @@ Extraktionsdateien führen zum Abbruch. Eingebettete Bestandteile bleiben
 offen. Delta, Inventar und Binärdateien privat halten.
 
 ## Weitere Nightlys und neu signierte Ziele
+
+Ein neues Nightly allein aktualisiert den Hybrid-Build nicht. Der
+bisherige Patch bleibt an das Dezember-Nightly gebunden. Die alte
+Basis für spätere Rekonstruktionen unverändert aufbewahren.
+
+1. Das neue z3s-Nightly separat speichern und seine Prüfsumme bestätigen.
+2. Den zugehörigen Quellstand in einem separaten Arbeitsbaum vorbereiten.
+   Die Basisanpassungen aus `patches/` und danach die [Hybrid-Integration](hybrid-de.md)
+   prüfen. Bei abweichenden Quellständen die betroffenen Änderungen einzeln
+   prüfen. Den bisherigen funktionierenden Stand aufbewahren.
+3. Das aktualisierte Ziel bauen, signieren und verifizieren. Vor der
+   Erstellung des Deltas Buildnummer, Zeitstempel und Patchstand des
+   Ziels mit dem installierten Build vergleichen. Ein neueres Basis-ZIP
+   ändert diese Werte im Ziel nicht.
+4. Beide ZIPs und beide SHA-256-Werte ausdrücklich angeben. Ohne
+   Zielargument sucht `pair` weiterhin den Januar-Build. Nach der
+   Erzeugung das neue Paar unabhängig mit `restore` prüfen.
 
 Die SHA-256-Werte vorab aus vertrauenswürdigen Quellen bestätigen.
 Das Ziel muss den Hybrid-Funkdienst enthalten und dem unterstützten
