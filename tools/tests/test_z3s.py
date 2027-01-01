@@ -90,6 +90,30 @@ class TestZ3s(unittest.TestCase):
             )
 
 
+class PortableTests(unittest.TestCase):
+    def test_pinned_source(self):
+        self.assertEqual(z.digest(z.BROTLI_ARCHIVE), z.BROTLI_SHA256)
+
+    def test_encoder_selection(self):
+        with patch.object(z.sp, "run") as run:
+            for mode in (True, False):
+                z.codec(("decode", "encode"), "in", "out", mode)
+            self.assertEqual([x.args[0][:2] for x in run.call_args_list],
+                             [["decode", "--decompress"], ["encode", "--quality=6"]])
+
+    def test_no_android_fallback(self):
+        with patch.object(z, "SYSTEM_ONLY", True), patch.object(z.os, "access", return_value=False) as access:
+            with self.assertRaises(ValueError):
+                z.tool("dump.erofs")
+            access.assert_called_once_with("/usr/bin/dump.erofs", z.os.X_OK)
+
+    def test_bad_source_stops_before_build(self):
+        with patch.object(z, "BROTLI_SHA256", "0"*64), patch.object(z.shutil, "which", return_value="cc"), patch.object(z.sp, "run") as run:
+            with self.assertRaisesRegex(ValueError, "Quellarchiv"):
+                z.compile_encoder(Path("."))
+            run.assert_not_called()
+
+
 class PairTests(unittest.TestCase):
     def setUp(self):
         import struct

@@ -15,7 +15,14 @@ SHA-256-Werte stehen im Werkzeug. Der Gerätetest betraf das signierte
 Original. Der Erstellerlauf rekonstruierte es bytegenau. Der getrennte
 Aufruf von `restore` mit Nightly, Delta und Profil bestätigte dieselbe
 Zielprüfsumme. Beide Läufe verwendeten Brotli 1.1.0 aus dem Android-Build.
-Der getrennte Lauf belegt noch keine Übertragbarkeit auf andere Rechner.
+Mit Manjaros Brotli 1.2.1 als Encoder wich schon die Länge von
+`product` ab. Der Generator brach ab.
+
+Der anschließende Offline-Test mit dem mitgelieferten Brotli-Quellcode
+ergab dieselbe SHA-256-Summe für das gesamte OTA wie das signierte
+Original. Der Test auf Manjaro nutzte Brotli 1.1.0 zum Komprimieren,
+Brotli 1.2.1 zum Entpacken, dump.erofs 1.9.4 und zlib 1.4.
+Für andere Systemversionen liegt kein Testergebnis vor.
 
 | Datei | SHA-256 |
 | --- | --- |
@@ -78,6 +85,19 @@ python3 tools/z3s.py pair --base "$NIGHTLY" --base-sha256 "$NIGHTLY_SHA256" \
 ```
 
 ## Getrennte Rekonstruktion
+
+Für `restore` unter Manjaro werden Python ab 3.11, gcc, brotli und
+erofs-utils mit Unterstützung für `dump.erofs --cat` benötigt.
+Der Ausgabeordner muss das Ausführen temporärer Programme erlauben.
+Der Generator prüft das [Brotli-Quellarchiv](../tools/third_party/brotli/README.md)
+und kompiliert den Encoder bei jedem Aufruf lokal. Beim Verlassen
+räumt er das temporäre Verzeichnis auf. Der Vorgang benötigt weder
+Netzzugang noch Android-Buildwerkzeuge und ändert keine Systempakete.
+Zum Entpacken dienen /usr/bin/brotli und /usr/bin/dump.erofs.
+
+Bei einem neuen Ziel mit anderer Encoder-Version lässt sich der bisherige
+Suchpfad explizit mit `--encoder host` verwenden. Das betrifft nur
+`restore`. Die Verfahren für pair, build und apply bleiben unverändert.
 
 Die Datei pair.json bindet den Patch an die Eingabe, das Ziel und
 die Image-Prüfsummen. Ihren SHA-256-Wert aus dem Erstellerprotokoll

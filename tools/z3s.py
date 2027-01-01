@@ -52,6 +52,37 @@ def read(f, n):
     return b
 
 
+BROTLI_ARCHIVE = Path(__file__).resolve().parent / "third_party/brotli/brotli-1.1.0.tar.gz"
+BROTLI_SHA256 = "e720a6ca29428b803f4ad165371771f5398faba397edf6778837a18599ea13ff"
+
+
+def compile_encoder(tmp):
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    need(cc, "C-Compiler fehlt (Manjaro: gcc)")
+    import io, tarfile
+    data = BROTLI_ARCHIVE.read_bytes()
+    need(hashlib.sha256(data).hexdigest() == BROTLI_SHA256, "Brotli-Quellarchiv beschädigt")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
+        for member in t:
+            if not member.isfile() or not member.name.startswith("brotli-1.1.0/c/"):
+                continue
+            path = Path(member.name)
+            need(".." not in path.parts, "Ungültiger Archivpfad")
+            dst = tmp / path
+            dst.parent.mkdir(exist_ok=True, parents=True)
+            with t.extractfile(member) as f, dst.open("xb") as out:
+                shutil.copyfileobj(f, out)
+    src = tmp/"brotli-1.1.0"/"c"
+    exe = tmp/"brotli"
+    files = [str(p) for d in ("common","dec","enc") for p in sorted((src/d).glob("*.c"))]
+    say("Baue Brotli 1.1.0 aus geprüftem Quellarchiv mit",cc,"…")
+    sp.run([cc,"-O2","-I"+str(src/"include"),*files,str(src/"tools/brotli.c"),"-lm","-o",str(exe)],check=True)
+    v = sp.check_output([str(exe),"--version"],text=True).strip()
+    need(v=="brotli 1.1.0","Falscher Encoder")
+    say("Encoder:",v,"| zlib:",zlib.ZLIB_RUNTIME_VERSION)
+    return str(exe)
+
+
 def resolve():
     paths = [os.environ.get("Z3S_BROTLI"), str(TOOL), shutil.which("brotli")]
     for path in filter(None, paths):
@@ -66,6 +97,9 @@ def resolve():
 
 
 def codec(tool, inp, out, decode):
+    if isinstance(tool, tuple):
+        decoder, encoder = tool
+        tool = decoder if decode else encoder
     subprocess.run(
         [tool, "--decompress" if decode else "--quality=6", "--output=" + str(out), str(inp)],
         check=True,
@@ -296,8 +330,12 @@ SPECIAL = 0xFFFFFFFF
 SPAN = struct.Struct("<HHI")
 
 
+SYSTEM_ONLY = False
+
+
 def tool(name):
-    for p in (shutil.which(name), str(BIN / name)):
+    paths = ("/usr/bin/" + name,) if SYSTEM_ONLY else (shutil.which(name), str(BIN / name))
+    for p in paths:
         if p and os.access(p, os.X_OK):
             try:
                 r = sp.run([p, "--help"], capture_output=True, timeout=10)
@@ -1306,6 +1344,7 @@ def replay(tool, base, patch, folder, reference=None, ctx=None):
                 compressed = p / (name + ".new.dat.br")
                 codec(tool, restored, compressed, False)
 
+                say(name, "Brotli-Bytes erwartet", expected, "erzeugt", compressed.stat().st_size)
                 need(
                     compressed.stat().st_size == expected,
                     "Brotli-Ausgabe abweichend: " + name + " – Build-Encoder prüfen",
@@ -1659,6 +1698,7 @@ def deliver(result, parent):
     result.rename(dst)
     say("Fertig. Privater Ordner:", dst)
     say("Geprüftes OTA:", dst / DST)
+    say("Bestätigte OTA-SHA256:", TARGET_HASH)
     say("Kein Gerät geändert. Keine Veröffentlichung.")
 
 
@@ -1714,7 +1754,7 @@ def device():
 
 
 def main():
-    global VENDOR
+    global VENDOR, SYSTEM_ONLY
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
     b = sub.add_parser("build", help="Generate and audit the pinned private build")
@@ -1742,6 +1782,8 @@ def main():
     restore.add_argument("patch", type=Path)
     restore.add_argument("profile", type=Path)
     restore.add_argument("--profile-sha256", required=True)
+    restore.add_argument("--encoder", choices=("bundled", "host"), default="bundled",
+                         help="Compile Brotli 1.1.0 offline or use the existing build encoder")
     restore.add_argument("--out", type=Path, default=Path.cwd())
     sub.add_parser("check-device", help="Read-only ADB check after a manual installation")
     args = parser.parse_args()
@@ -1756,6 +1798,18 @@ def main():
     )
     if args.operation in ("pair", "restore"):
         configure(args)
+    SYSTEM_ONLY = args.operation == "restore" and args.encoder == "bundled"
+    if SYSTEM_ONLY:
+        os.environ["PATH"] = "/usr/bin:/bin"
+        for key in ("CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "LD_LIBRARY_PATH",
+                    "GCC_EXEC_PREFIX", "COMPILER_PATH", "LD_PRELOAD", "Z3S_BROTLI"):
+            os.environ.pop(key, None)
+        decoder = "/usr/bin/brotli"
+        say("Decoder:", decoder, sp.check_output([decoder, "--version"], text=True).strip())
+        say("EROFS:", tool("dump.erofs"))
+        need(digest(args.base) == BASE_HASH, "Falsches Nightly")
+        with tempfile.TemporaryDirectory(dir=args.out, prefix=".z3s-encoder-") as work:
+            return apply(args, (decoder, compile_encoder(Path(work))))
     br = resolve()
     tool("dump.erofs")
     say("Prüfe Nightly", args.base)
