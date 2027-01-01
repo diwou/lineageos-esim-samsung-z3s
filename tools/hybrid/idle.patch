@@ -1,0 +1,50 @@
+--- a/src/com/android/settings/network/SimOnboardingViewModel.kt
++++ b/src/com/android/settings/network/SimOnboardingViewModel.kt
+@@ -228,6 +228,47 @@
+         }
+         callbackIntent = createCallbackIntent(ACTION_SWITCH_TO_SUBSCRIPTION)
+ 
++        // A disabled last profile can leave a stale ICCID or an unrelated
++        // removal suggestion. Route to the mapped empty port only.
++        if (android.os.Build.MODEL == "SM-G988B" && subId >= 0 && !isDuringSimSlotMapping &&
++            android.os.SystemProperties.getInt("ro.telephony.sim_slots.count", 0) == 3
++        ) {
++            val target = currentSimSwitchingInfo.targetSubInfo
++            val tm = telephonyManager
++            val sm = subscriptionManager
++            if (tm != null && sm != null && target.isEmbedded && target.cardId >= 0 &&
++                target.subscriptionId == subId && tm.activeModemCount == 2
++            ) {
++                try {
++                    val card = tm.uiccCardsInfo.singleOrNull { it.cardId == target.cardId && it.isEuicc }
++                    val route = tm.simSlotMapping.singleOrNull { it.physicalSlotIndex == card?.physicalSlotIndex }
++                    val port = card?.ports?.singleOrNull()
++                    val live = sm.activeSubscriptionInfoList
++                    if (card != null && card.isRemovable && !card.isMultipleEnabledProfilesSupported &&
++                        route != null && route.logicalSlotIndex in 0..1 && route.portIndex == 0 &&
++                        port != null && port.isActive && port.logicalSlotIndex == route.logicalSlotIndex &&
++                        port.portIndex == 0 && (portId < 0 || portId == 0) &&
++                        live != null && live.none { it.cardId == target.cardId || it.simSlotIndex == route.logicalSlotIndex }
++                    ) {
++                        val manager = euiccManager?.createForCardId(target.cardId)
++                        if (manager == null || !manager.isEnabled) {
++                            _uiState.value = SwitchingState.FAILED
++                            return
++                        }
++                        currentSimSwitchingInfo.targetPhysicalSlotId = card.physicalSlotIndex
++                        currentSimSwitchingInfo.targetLogicalSlotId = route.logicalSlotIndex
++                        currentSimSwitchingInfo.targetPortId = 0
++                        Log.i(TAG, "Z3sSlots: enabling profile on idle mapped port")
++                        manager.switchToSubscription(subId, 0, callbackIntent)
++                        return
++                    }
++                } catch (e: RuntimeException) {
++                    Log.w(TAG, "Z3sSlots: activation failed", e)
++                    _uiState.value = SwitchingState.FAILED
++                    return
++                }
++            }
++        }
+         // A mapped single-port eUICC can replace its own profile in one request.
+         // Never send a preliminary disable to the default eUICC in this path.
+         if (subId >= 0 && !isDuringSimSlotMapping &&

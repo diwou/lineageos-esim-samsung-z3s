@@ -1,0 +1,63 @@
+--- a/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java
++++ b/src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java
+@@ -114,7 +114,9 @@
+ import com.android.internal.telephony.subscription.SubscriptionDatabaseManager.SubscriptionDatabaseManagerCallback;
+ import com.android.internal.telephony.uicc.IccRecords;
+ import com.android.internal.telephony.uicc.IccUtils;
++import com.android.internal.telephony.uicc.IccCardStatus.CardState;
+ import com.android.internal.telephony.uicc.UiccCard;
++import com.android.internal.telephony.uicc.euicc.EuiccCard;
+ import com.android.internal.telephony.uicc.UiccController;
+ import com.android.internal.telephony.uicc.UiccPort;
+ import com.android.internal.telephony.uicc.UiccSlot;
+@@ -2553,6 +2555,40 @@
+ 
+     }
+ 
++    // A removable eUICC can have no enabled subscription. Its identity comes
++    // from the live card, never from a cached subscription or a slot number.
++    // Unknown radio state must not be interpreted as physical removal.
++    @Nullable
++    private Set<String> getPresentRemovableEids() {
++        UiccSlot[] slots = mUiccController.getUiccSlots();
++        if (slots == null || slots.length == 0) return null;
++        Set<String> eids = new ArraySet<>();
++        boolean sawRemovable = false;
++        for (UiccSlot slot : slots) {
++            if (slot == null) return null;
++            if (!slot.isRemovable()) continue;
++            sawRemovable = true;
++            if (slot.isStateUnknown()) return null;
++            if (slot.getCardState() == CardState.CARDSTATE_ABSENT) continue;
++            if (slot.getCardState() != CardState.CARDSTATE_PRESENT) return null;
++            if (!slot.isEuicc()) continue;
++            UiccCard card = slot.getUiccCard();
++            if (!(card instanceof EuiccCard)) return null;
++            String eid = ((EuiccCard) card).getEid();
++            if (eid == null || eid.length() != 32) return null;
++            eids.add(eid);
++        }
++        return sawRemovable ? eids : null;
++    }
++
++    private static boolean visibleOnCurrentCard(SubscriptionInfoInternal sub,
++            @Nullable Set<String> presentEids) {
++        if (sub.isActive() || !sub.isEmbedded() || !sub.isRemovableEmbedded()
++                || presentEids == null) return true;
++        String eid = sub.getCardString();
++        return eid == null || eid.length() != 32 || presentEids.contains(eid);
++    }
++
+     /**
+      * @return all the subscriptions visible to user on the device.
+      */
+@@ -2563,7 +2599,9 @@
+         // subscriptionInfos.
+         List<String> iccIds = getIccIdsOfInsertedPhysicalSims();
+ 
++        Set<String> presentEids = getPresentRemovableEids();
+         return mSubscriptionDatabaseManager.getAllSubscriptions().stream()
++                .filter(subInfo -> visibleOnCurrentCard(subInfo, presentEids))
+                 .filter(subInfo -> subInfo.isActive() || iccIds.contains(subInfo.getIccId())
+                         || (mEuiccManager != null && mEuiccManager.isEnabled()
+                         && subInfo.isEmbedded()));

@@ -1,0 +1,118 @@
+--- a/hardware/samsung/aidl/radio/config/HybridSlots.cpp
++++ b/hardware/samsung/aidl/radio/config/HybridSlots.cpp
+@@ -77,6 +77,10 @@
+     mEnabled = ::android::base::ReadFileToString(kFloatingFeature, &features)
+                        ? features.find(kTsds2Feature) != std::string::npos
+                        : ::android::base::GetProperty("persist.ril.esim.slotswitch", "") == "tsds2";
++    // z3s has two removable eUICCs in the test setup. EID is not a route.
++    if (::android::base::GetProperty("ro.vendor.radio.z3s_hybrid", "") == "1") {
++        mEnabled = true;
++    }
+     mEuiccActive = euiccConnected();
+     load();
+ }
+@@ -94,6 +98,16 @@
+     const auto& hybrid = slots[kRilHybridSlot];
+     LOG(DEBUG) << "Hybrid slot: card " << hybrid.cardState << ", " << hybrid.portInfo.size()
+                << " ports, eid " << (hybrid.eid.empty() ? "none" : "set");
++    if (::android::base::GetProperty("ro.vendor.radio.z3s_hybrid", "") == "1") {
++        const auto side = ::android::base::GetProperty("ril.simslottype2", "");
++        // Do not poison either cache until the vendor has reported a side.
++        if (side != "0" && side != "1") {
++            slots[kRilHybridSlot] = absent();
++            slots.push_back(absent());
++            return slots;
++        }
++        return presentLocked(std::move(slots), side == "1");
++    }
+     const bool euiccActive =
+             isEuicc(hybrid) || (mEuicc && !hybrid.atr.empty() && hybrid.atr == mEuicc->atr);
+     return presentLocked(std::move(slots), euiccActive);
+@@ -241,6 +255,10 @@
+     if (!mSlotStatusUnsupported || !mCardSlots[0] || !mCardSlots[1]) {
+         return std::nullopt;
+     }
++    if (::android::base::GetProperty("ro.vendor.radio.z3s_hybrid", "") == "1") {
++        const auto side = ::android::base::GetProperty("ril.simslottype2", "");
++        if (side != "0" && side != "1") return std::nullopt;
++    }
+     return presentLocked({*mCardSlots[0], *mCardSlots[1]}, euiccConnected());
+ }
+ 
+--- a/hardware/samsung/aidl/radio/service.cpp
++++ b/hardware/samsung/aidl/radio/service.cpp
+@@ -51,8 +51,12 @@
+ int main() {
+     android::base::InitLogging(nullptr, android::base::LogdLogger(android::base::RADIO));
+ 
++    // The logical modem count is independent of the three framework slots.
++    const int fallbackCount =
++            android::base::GetProperty("ro.vendor.radio.z3s_hybrid", "") == "1" &&
++            android::base::GetProperty("persist.radio.multisim.config", "") == "dsds" ? 2 : 1;
+     const int simCount = std::clamp(GetIntProperty("ro.vendor.multisim.simslotcount",
+-                                                   GetIntProperty("ro.multisim.simslotcount", 1)),
++                                                   GetIntProperty("ro.multisim.simslotcount", fallbackCount)),
+                                     1, static_cast<int>(RIL_SOCKET_NUM));
+ 
+     auto config = ndk::SharedRefBase::make<RadioConfig>();
+--- a/device/samsung/z3s/vendor.prop
++++ b/device/samsung/z3s/vendor.prop
+@@ -7,3 +7,7 @@
+ 
+ # WiFi
+ wifi.direct.interface=p2p-dev-wlan0
++
++# z3s experimental radio service: two modems, three physical positions
++ro.vendor.radio.z3s_hybrid=1
++ro.telephony.sim_slots.count=3
+--- a/device/samsung/universal9830-common/device-common.mk
++++ b/device/samsung/universal9830-common/device-common.mk
+@@ -318,10 +318,8 @@
+     secril_config_svc \
+     libnetutils.vendor:64 \
+     libsqlite.vendor:64 \
+-    sehradiomanager \
+     cbd \
+-    libsec-ril \
+-    vendor.samsung.rilchip.slsi.rc
++    android.hardware.radio-service.samsung
+ 
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/ril/sehradiomanager.conf:$(TARGET_COPY_OUT_VENDOR)/etc/sehradiomanager.conf
+--- a/device/samsung/universal9830-common/vendor.prop
++++ b/device/samsung/universal9830-common/vendor.prop
+@@ -102,7 +102,6 @@
+ 
+ # RIL
+ ro.vendor.epdg.support=true
+-vendor.sec.rild.libpath=/vendor/lib64/libsec-ril.so
+ 
+ # Wi-Fi
+ ro.boot.wificountrycode=00
+--- a/device/samsung/universal9830-common/sepolicy/vendor/property_contexts
++++ b/device/samsung/universal9830-common/sepolicy/vendor/property_contexts
+@@ -18,3 +18,6 @@
+ # Wifi
+ vendor.wlan.               u:object_r:vendor_wlan_prop:s0
+ vendor.qcom.wifi           u:object_r:vendor_wifi_prop:s0
++
++# Samsung radio HAL
++vendor.calls.state    u:object_r:vendor_radio_prop:s0 exact string
+--- a/device/samsung/universal9830-common/manifest.xml
++++ b/device/samsung/universal9830-common/manifest.xml
+@@ -104,4 +104,15 @@
+         <name>vendor.samsung_slsi.hardware.radio</name>
+         <transport>hwbinder</transport>
+     </hal>
++    <hal format="aidl">
++        <name>vendor.samsung.hardware.radio.channel</name>
++        <version>1</version>
++        <interface>
++            <name>ISehRadioChannel</name>
++            <instance>imsd</instance>
++            <instance>imsd2</instance>
++            <instance>epdgd</instance>
++            <instance>epdgd2</instance>
++        </interface>
++    </hal>
+ </manifest>

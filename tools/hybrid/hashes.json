@@ -1,0 +1,30 @@
+{
+  "hardware/samsung/aidl/radio/config/HybridSlots.cpp": [
+    "f0dcb3cd17b0671db1d66d1d759f480f236ca3c7e49fdd63c0fbd4f9a396f50e",
+    "343ca5e090794d885e6f7cd524553eb3ae686449250fa9eb02384cde2c6a7799"
+  ],
+  "hardware/samsung/aidl/radio/service.cpp": [
+    "d273dac62e05511f3569095e0b2e975fa05d41802b829f6bee98b59ade42bd37",
+    "ce2ea43df388f88b6661c4d25c662555f3e6803e9e8140ee300f745552f7caa7"
+  ],
+  "device/samsung/z3s/vendor.prop": [
+    "b8a47aaa9f5be6dec941ebd6e0ee9da1ac905b52b2ad7df7fa4574291358ef6d",
+    "e73642d5d9ce045deccb264f9a316f886dbe2344175915f9cbe6e4cc77864acf"
+  ],
+  "device/samsung/universal9830-common/device-common.mk": [
+    "f6f3eaee9f660d914ed1a766655f17e260a9f53639363c5868af5dd74b5c3304",
+    "f225ccefb767f6e17a955268c1d961e63685fcff812a2b5fcfa0bd451e612acf"
+  ],
+  "device/samsung/universal9830-common/vendor.prop": [
+    "d095991f495cdd99620b932449664c4ad15bb4a67f11d05f4e0935a97b587208",
+    "a232d047e1a1bca8b7f9150e1e43cd85eebc848f0d1c23310be8f897e702c2a6"
+  ],
+  "device/samsung/universal9830-common/sepolicy/vendor/property_contexts": [
+    "793548dabcc32801e0e6540b8be7538307be964abbd0830bb56402ec312d35d6",
+    "16f86ce87fcd6e8d3f5fdef4adcc75d7a401015b5cbf5fb9298753e67a26f06b"
+  ],
+  "device/samsung/universal9830-common/manifest.xml": [
+    "809cdd2b1169b950f939a168abfbf3141b51f75359d16c963eb0a41274f140d3",
+    "118eb85cc447f07d9fe6e8eb2a22219b2b54c9021bbf1d26f5692b5d59374c4a"
+  ]
+}

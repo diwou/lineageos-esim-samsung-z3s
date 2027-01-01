@@ -1,0 +1,16 @@
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -15590,4 +15590,13 @@
+     <!-- Search keywords for Human interface device access setting -->
+     <string name="keywords_access_hid">hid, human, access, device</string>
+     <!-- Access HID end -->
++    <string name="z3s_first">SIM 1</string>
++    <string name="z3s_internal">Internal eSIM</string>
++    <string name="z3s_tray">Physical SIM 2</string>
++    <string name="z3s_title">Second SIM connection</string>
++    <string name="z3s_busy">Switching…</string>
++    <string name="z3s_unknown">Checking SIM slots…</string>
++    <string name="z3s_confirm">Use this connection? The previous line will be disconnected. Both lines may briefly lose service.</string>
++    <string name="z3s_done">SIM mapping changed</string>
++    <string name="z3s_failed">Switch could not be confirmed. Check the SIM list.</string>
+ </resources>

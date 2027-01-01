@@ -1,5 +1,7 @@
 # Dual eUICC on the Samsung Galaxy S20 Ultra 5G
 
+[SIM 2 und interne eSIM umschalten (DE)](hybrid-de.md)
+
 [ROM erzeugen (DE)](rom-de.md) · [Reconstruct the signed OTA (EN)](rom.md) · [Clean installation record](clean-install.md)
 
 This guide follows one practical question. How can the user switch profiles on a removable eUICC while leaving the built-in Vodafone line connected? On the first attempt the phone turned off Vodafone. On build `1798464222` the same operation changed only the external profile. The chapters explain why.

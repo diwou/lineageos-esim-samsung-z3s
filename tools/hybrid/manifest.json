@@ -1,0 +1,38 @@
+{
+  "telephony": [
+    "frameworks/opt/telephony",
+    "src/java/com/android/internal/telephony/subscription/SubscriptionManagerService.java",
+    "bbefa842035614d7cf99992aead7ecafd9386ab679424328c732e7c45b14b3cd",
+    "b9a8253e796bb90f5bc64696538a089bb7c253920c987baa773dcaa7df20af1d"
+  ],
+  "settings": [
+    "packages/apps/Settings",
+    "src/com/android/settings/network/telephony/euicc/EuiccRepository.kt",
+    "e8142de4340356d108e5373bf4dddf4af533c4de4ca1db0544640cc5dd00c2c6",
+    "0338847b35082aabb95ac5858f0c0d6122e765486b8434e85f1ca2431a952411"
+  ],
+  "sim-list": [
+    "packages/apps/Settings",
+    "src/com/android/settings/spa/network/SimsSection.kt",
+    "d714e773aadf47b2054bc280d3dadf67973f3e3dd23a30c7398e0c0be244a9d4",
+    "d5e31f6be1d9fef227c57cc61e43c95f128dfbd5b09bde5e1db86c7ee1f142fc"
+  ],
+  "idle": [
+    "packages/apps/Settings",
+    "src/com/android/settings/network/SimOnboardingViewModel.kt",
+    "6c29b8a0ad0173f44aff0416bf4f890447259c7623e8e8a1133c94437e675d52",
+    "8c94895bc4bdc20f5644585b5623179e2db93c0cb0f317f435a170fa3f78300b"
+  ],
+  "labels": [
+    "packages/apps/Settings",
+    "res/values/strings.xml",
+    "b61f43052b7d30583081fba51645954109ccaed4e6d81525ba83a1eabf08141b",
+    "32c2c35613c46b41368c1c262a6b2345d0ffd68074f596e9e514fb180b10aa6a"
+  ],
+  "labels-de": [
+    "packages/apps/Settings",
+    "res/values-de/strings.xml",
+    "d27102e5a4a2b81023bbeeeaf6c98a04211c29e65474199d0fa937099c00e8c3",
+    "2064d464882c1c7de58673f5f3a07f7b621d500bfde7c6907a75032bafc8ecf4"
+  ]
+}

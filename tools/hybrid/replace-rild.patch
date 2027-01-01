@@ -1,0 +1,11 @@
+--- a/hardware/samsung/aidl/radio/Android.bp
++++ b/hardware/samsung/aidl/radio/Android.bp
+@@ -44,6 +44,8 @@
+ 
+ cc_binary {
+     name: "android.hardware.radio-service.samsung",
++    // Replace the default daemon inherited from telephony_vendor.mk.
++    overrides: ["rild"],
+     defaults: ["android.hardware.radio-samsung-defaults"],
+     relative_install_path: "hw",
+     init_rc: ["android.hardware.radio-service.samsung.rc"],

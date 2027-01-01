@@ -1,0 +1,16 @@
+--- a/res/values-de/strings.xml
++++ b/res/values-de/strings.xml
+@@ -6231,4 +6231,13 @@
+     <string name="permit_access_hid" msgid="870824396872060949">"App erlauben, Human Interface Devices (HID) zu erkennen"</string>
+     <string name="allow_access_hid_description" msgid="5950783046013896271">"Wenn du den Zugriff zulässt, können schädliche Apps deine HIDs umprogrammieren und so dein System gefährden. Apps könnten beispielsweise Tastatur- oder Mauseingaben simulieren, um dein System zu steuern, wenn es nicht geöffnet ist. Du solltest nur vertrauenswürdigen Apps Zugriff gewähren."</string>
+     <string name="keywords_access_hid" msgid="682455265293135353">"HID, Mensch, Zugriff, Gerät"</string>
++    <string name="z3s_first">SIM 1</string>
++    <string name="z3s_internal">Interne eSIM</string>
++    <string name="z3s_tray">Physische SIM 2</string>
++    <string name="z3s_title">Zweiter SIM-Anschluss</string>
++    <string name="z3s_busy">Wechsel läuft…</string>
++    <string name="z3s_unknown">SIM-Zuordnung wird geprüft…</string>
++    <string name="z3s_confirm">Diesen Anschluss verwenden? Die bisherige zweite Leitung wird getrennt. Beide Leitungen können kurzzeitig den Empfang verlieren.</string>
++    <string name="z3s_done">SIM-Zuordnung geändert</string>
++    <string name="z3s_failed">Wechsel nicht bestätigt. Bitte SIM-Liste prüfen.</string>
+ </resources>

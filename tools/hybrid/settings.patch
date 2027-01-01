@@ -1,0 +1,23 @@
+--- a/src/com/android/settings/network/telephony/euicc/EuiccRepository.kt
++++ b/src/com/android/settings/network/telephony/euicc/EuiccRepository.kt
+@@ -24,6 +24,7 @@
+ import android.telephony.euicc.EuiccManager
+ import android.util.Log
+ import com.android.settings.Utils
++import com.android.settings.network.telephony.subscriptionsChangedFlow
+ import com.android.settingslib.development.DevelopmentSettingsEnabler
+ import com.android.settingslib.spa.flow.broadcastReceiverFlow
+ import com.android.settingslib.spaprivileged.settingsprovider.settingsGlobalBoolean
+@@ -56,9 +57,12 @@
+     fun isAvailableFlow(cardId: Int? = null) =
+         merge(
+                 flowOf(null),
++                // A profile switch via another LPA may leave the physical slot unchanged.
++                context.subscriptionsChangedFlow().map { null },
+                 context.broadcastReceiverFlow(
+                     IntentFilter(TelephonyManager.ACTION_SIM_SLOT_STATUS_CHANGED).apply {
+                         addAction(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED)
++                        addAction(TelephonyManager.ACTION_SIM_APPLICATION_STATE_CHANGED)
+                     }
+                 ),
+             )

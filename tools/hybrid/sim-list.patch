@@ -1,0 +1,193 @@
+--- a/src/com/android/settings/spa/network/SimsSection.kt
++++ b/src/com/android/settings/spa/network/SimsSection.kt
+@@ -16,6 +16,20 @@
+ 
+ package com.android.settings.spa.network
+ 
++import android.telephony.TelephonyManager
++import android.telephony.UiccSlotMapping
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.key
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.lifecycle.repeatOnLifecycle
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.withContext
+ import android.content.Context
+ import android.content.Intent
+ import android.os.UserManager
+@@ -56,19 +70,138 @@
+ import kotlinx.coroutines.flow.flow
+ import kotlinx.coroutines.launch
+ 
++private data class HybridState(
++    val second: Int,
++    val byCard: Map<Int, Int>,
++    val known: Boolean,
++)
++
++// Only hide an inactive profile when both mapped positions are accounted for.
++private fun showZ3sProfile(embedded: Boolean, active: Boolean, id: Int, state: HybridState?): Boolean =
++    !embedded || active || id < 0 || state == null || !state.known || id in state.byCard
++
++private fun z3sState(tm: TelephonyManager): HybridState? {
++    if (tm.activeModemCount != 2) return null
++    val slots = tm.simSlotMapping.sortedBy { it.logicalSlotIndex }
++    if (slots.size != 2 || slots.any { it.portIndex != 0 } ||
++        slots[0].logicalSlotIndex != 0 || slots[0].physicalSlotIndex != 0 ||
++        slots[1].logicalSlotIndex != 1 || slots[1].physicalSlotIndex !in 1..2) return null
++    val second = slots[1].physicalSlotIndex
++    val cards = tm.uiccCardsInfo.filter { card ->
++        slots.any { it.physicalSlotIndex == card.physicalSlotIndex } &&
++            card.cardId >= 0 && card.ports.singleOrNull()?.isActive == true
++    }
++    val ids = cards.associate { it.cardId to it.physicalSlotIndex }
++    return HybridState(second, ids, ids.size == 2 && ids.values.toSet() == setOf(0, second))
++}
++
+ @Composable
+ fun SimsSection(subscriptionInfoList: List<SubscriptionInfo>) {
++    val context = LocalContext.current
++    val tm = remember(context) { context.getSystemService(TelephonyManager::class.java) }
++    val z3s = android.os.Build.MODEL == "SM-G988B" &&
++        android.os.SystemProperties.getInt("ro.telephony.sim_slots.count", 0) == 3
++    var state by remember { mutableStateOf<HybridState?>(null) }
++    var busy by remember { mutableStateOf(false) }
++    var requested by remember { mutableIntStateOf(0) }
++    val scope = rememberCoroutineScope()
++    if (z3s && tm != null) {
++        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
++        LaunchedEffect(owner, tm, subscriptionInfoList, busy) {
++            owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
++                while (!busy) {
++                    state = withContext(Dispatchers.IO) { runCatching { z3sState(tm) }.getOrNull() }
++                    delay(2500)
++                }
++            }
++        }
++        val allowed by remember(context) {
++            SubscriptionActivationRepository(context).isActivationChangeableFlow()
++        }.collectAsStateWithLifecycle(initialValue = false)
++        val user = context.getSystemService(UserManager::class.java)
++        val canChange = allowed && !busy && user?.isAdminUser == true &&
++            !user.hasUserRestriction(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)
++        val current = state?.second
++        val target = if (current == 1) 2 else 1
++        val summaryText = stringResource(when {
++            busy -> R.string.z3s_busy
++            current == 1 -> R.string.z3s_internal
++            current == 2 -> R.string.z3s_tray
++            else -> R.string.z3s_unknown
++        })
++        Category {
++            RestrictedPreference(
++                model = object : PreferenceModel {
++                    override val title = context.getString(R.string.z3s_title)
++                    override val summary = { summaryText }
++                    override val enabled = { canChange && current != null }
++                    override val onClick: () -> Unit = { requested = target }
++                },
++                restrictions = Restrictions(keys = listOf(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)),
++            )
++        }
++        if (requested != 0) {
++            val destination = requested
++            AlertDialog(
++                onDismissRequest = { requested = 0 },
++                title = { Text(stringResource(if (destination == 1) R.string.z3s_internal else R.string.z3s_tray)) },
++                text = { Text(stringResource(R.string.z3s_confirm)) },
++                dismissButton = { TextButton(onClick = { requested = 0 }) { Text(stringResource(android.R.string.cancel)) } },
++                confirmButton = {
++                    TextButton(enabled = canChange && current != null && target == destination, onClick = {
++                        requested = 0
++                        if (!busy) {
++                            busy = true
++                            scope.launch {
++                                try {
++                                    val result = withContext(Dispatchers.IO) {
++                                        try {
++                                            check(z3sState(tm)?.second == 3 - destination)
++                                            tm.setSimSlotMapping(listOf(UiccSlotMapping(0, 0, 0),
++                                                UiccSlotMapping(0, destination, 1)))
++                                            repeat(15) {
++                                                delay(800)
++                                                val next = runCatching { z3sState(tm) }.getOrNull()
++                                                if (next?.second == destination) return@withContext next
++                                            }
++                                            null
++                                        } catch (e: kotlinx.coroutines.CancellationException) {
++                                            throw e
++                                        } catch (e: RuntimeException) {
++                                            android.util.Log.w("Z3sSlots", "Mapping failed", e)
++                                            null
++                                        }
++                                    }
++                                    state = result
++                                    android.widget.Toast.makeText(context,
++                                        if (result != null) R.string.z3s_done else R.string.z3s_failed,
++                                        android.widget.Toast.LENGTH_LONG).show()
++                                } finally { busy = false }
++                            }
++                        }
++                    }) { Text(stringResource(android.R.string.ok)) }
++                },
++            )
++        }
++    }
+     Category {
+         for (subInfo in subscriptionInfoList) {
+-            SimPreference(subInfo)
++            if (!showZ3sProfile(subInfo.isEmbedded, subInfo.simSlotIndex >= 0, subInfo.cardId, state)) continue
++            val physical = state?.byCard?.get(subInfo.cardId)
++            val origin = when (physical) {
++                0 -> stringResource(R.string.z3s_first)
++                1 -> stringResource(R.string.z3s_internal)
++                2 -> stringResource(R.string.z3s_tray)
++                else -> ""
++            }
++            key(subInfo.subscriptionId, physical) { SimPreference(subInfo, origin, busy) }
+         }
+-
+-        AddSim()
+-    }
+-}
+-
+-@Composable
+-private fun SimPreference(subInfo: SubscriptionInfo) {
++        if (!busy) AddSim()
++    }
++}
++
++@Composable
++private fun SimPreference(subInfo: SubscriptionInfo, origin: String, switching: Boolean) {
+     val context = LocalContext.current
+     val checked =
+         remember(subInfo.subscriptionId) {
+@@ -78,7 +211,7 @@
+     val isEuiccAvailable by
+         remember(subInfo.cardId) { EuiccRepository(context).isAvailableFlow(subInfo.cardId) }
+             .collectAsStateWithLifecycle(initialValue = false)
+-    val isAvailable = !subInfo.isEmbedded || isEuiccAvailable
++    val isAvailable = !switching && (!subInfo.isEmbedded || isEuiccAvailable)
+     val phoneNumber = phoneNumber(subInfo)
+     val canDisablePhysicalSubscription by
+         remember { flow { emit(SubscriptionRepository(context).canDisablePhysicalSubscription()) } }
+@@ -96,11 +229,12 @@
+             object : SwitchPreferenceModel {
+                 override val title = subInfo.displayName.toString()
+                 override val summary = {
+-                    if (isConvertedPsim) {
++                    val details = if (isConvertedPsim) {
+                         context.getString(R.string.sim_category_converted_sim)
+                     } else {
+                         phoneNumber.value ?: ""
+                     }
++                    listOf(origin, details).filter { it.isNotBlank() }.joinToString(" · ")
+                 }
+                 override val icon = @Composable { SimIcon(subInfo.isEmbedded) }
+                 override val changeable = {
